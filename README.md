@@ -16,4 +16,4 @@ App para estudar a Bíblia com flashcards, quiz e memorização de versículos.
 
 - Página no site: [graphe.com.br/play](https://graphe.com.br/play)
 - Dúvidas: [Telegram](https://t.me/graphebiblesoftware)
-- Google Play: em breve
+- Google Play: [Baixar o app](https://play.google.com/store/apps/details?id=br.com.graphe.play)

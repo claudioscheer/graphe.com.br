@@ -255,8 +255,8 @@ Regras:
 - Manter os termos técnicos do produto: Strong, módulos, theWord, MySword,
   AppImage, .deb, .dmg, .exe.
 - Títulos em caixa de frase. Metas em caixa alta.
-- Não prometer o que não existe: o Google Play aparece como "em breve" até o
-  app ser publicado.
+- Não prometer o que não existe. O app está na Google Play; o botão de
+  download aponta para a listagem.
 - A frase de marca é **Vivendo as Escrituras.**
 - Exemplos aprovados: "Um programa simples para estudar a Bíblia no computador.",
   "É de graça, e o código é aberto.", "Coisas simples, para o estudo de todo dia."
@@ -292,8 +292,8 @@ Regras:
   `components/markdown-renderer.tsx`.
 - Downloads: `components/software-downloads.tsx`.
 - Links externos do app: `lib/links.ts` (Google Play, GitHub e Telegram). A
-  listagem da Google Play ainda não está pública; o link canônico já está no
-  arquivo e passa a funcionar quando o app for publicado.
+  listagem pública é
+  `https://play.google.com/store/apps/details?id=br.com.graphe.play`.
 - Lightbox: `components/zoom-image.tsx`.
 - Não usar cores hex diretamente em componentes novos. Usar as variáveis do
   tema (`text-ink`, `bg-paper`, `border-line`, `text-brass`, etc.).

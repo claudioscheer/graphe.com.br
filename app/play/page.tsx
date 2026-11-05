@@ -3,7 +3,7 @@ import Link from "next/link";
 import Layout from "@/components/layout";
 import { ZoomImage } from "@/components/zoom-image";
 import { generatePageMetadata } from "@/lib/metadata";
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import {
   PLAY_GITHUB_URL,
   PLAY_STORE_URL,
@@ -94,7 +94,7 @@ export default function PlayPage() {
                 className="btn btn-primary"
               >
                 Baixar o app
-                <ArrowDown size={15} aria-hidden="true" />
+                <ArrowUpRight size={15} aria-hidden="true" />
               </Link>
               <ExternalLink href={PLAY_TELEGRAM_URL}>
                 Canal no Telegram
@@ -102,7 +102,7 @@ export default function PlayPage() {
               <ExternalLink href={PLAY_GITHUB_URL}>GitHub</ExternalLink>
             </div>
             <p className="meta mt-5 text-[10px]">
-              Google Play em breve · Grátis · Sem anúncios
+              Na Google Play · Grátis · Sem anúncios
             </p>
           </div>
 
@@ -176,8 +176,16 @@ export default function PlayPage() {
         <div className="lg:col-span-7">
           <p className="lede max-w-2xl">
             Se você tiver alguma dúvida, entre no canal do Telegram e pergunte.
-            O aplicativo entra na Google Play quando estiver publicado. A
-            política de privacidade está em{" "}
+            O aplicativo está na{" "}
+            <Link
+              href={PLAY_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-link"
+            >
+              Google Play
+            </Link>
+            . A política de privacidade está em{" "}
             <Link href="/privacidade" className="text-link">
               graphe.com.br/privacidade
             </Link>
