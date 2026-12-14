@@ -1,3 +1,8 @@
+import { furniture, flicker } from "./furniture.js";
+import { ark } from "./ark.js";
+import { Study } from "./study.js";
+import { sanctuaryLighting } from "./sanctuary-light.js";
+import { markerRooms, isSection, type Place, type Section } from "./rooms.js";
 import { Motion } from "./motion.js";
 import * as T from "three/webgpu";
 import { desert } from "./desert.js";
@@ -11,7 +16,16 @@ const anchors: Record<Id, T.Vector3> = {
   court: new V(-20, 6, 25),
   "bronze-altar": new V(23, 6, 0),
   "bronze-basin": new V(5, 3.7, 0),
-  "tent-screen": new V(-15, 12, 0),
+  "tent-screen": new V(-10, 8, 0),
+  framework: new V(-16, 5, -4.6),
+  coverings: new V(-26, 11, 0),
+  lampstand: new V(-20, 3.38, 3),
+  "bread-table": new V(-20, 1, -3),
+  "bread-of-the-presence": new V(-20, 2.56, -3),
+  "incense-altar": new V(-27, 2.28, 0),
+  "inner-veil": new V(-30, 6, 0),
+  "ark-of-the-covenant": new V(-35, 0.8, 0.73),
+  "atonement-cover": new V(-35, 2.82, 0),
 };
 function reflections() {
   const c = document.createElement("canvas");
@@ -86,7 +100,35 @@ export class View {
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(45, 1, 0.06, 1400);
   movement = new Movement(this.scene, this.camera);
-  objects = structures();
+  objects = { ...structures(), ...furniture(), ...ark() };
+  private sanctuary = sanctuaryLighting(this.scene, this.objects);
+  readonly study: Study;
+  section?: Section;
+  bright = false;
+  lidOpen = false;
+  private lid?: T.Group;
+  private displayLamp?: T.Group;
+  get place(): Place {
+    return this.section ?? this.movement.room;
+  }
+  visit(place: Place) {
+    this.movement.stop();
+    this.motion.clear();
+    if (isSection(place)) {
+      this.section = place;
+      this.study.open(place);
+    } else {
+      this.section = undefined;
+      this.movement.visit(place);
+    }
+  }
+  toggleCover() {
+    if (!this.lid) return;
+    this.lidOpen = !this.lidOpen;
+    this.lid.visible = !this.lidOpen;
+    this.pitch = this.lidOpen ? 1.22 : 0.34;
+    this.distance = this.lidOpen ? 0.61 : 0.96;
+  }
   private sun = new T.DirectionalLight();
   private sky = new T.HemisphereLight();
   readonly landscape = desert(this.scene);
@@ -129,6 +171,7 @@ export class View {
     this.sun.shadow.normalBias = 0.048;
     this.scene.add(this.sun, this.sky, ...Object.values(this.objects));
     for (const id of ids) this.objects[id].name = id;
+    this.study = new Study(this.objects, this.scene.environment);
     const key = this.key;
     key.position.set(5, 8, -4);
     this.studio.environmentIntensity = 0.52;
@@ -141,6 +184,7 @@ export class View {
     this.resize();
   }
   resize() {
+    if (this.section) this.study.resize();
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camera.aspect = innerWidth / innerHeight;
@@ -165,22 +209,63 @@ export class View {
     this.motion.clear();
     this.display.clear();
     this.selected = id;
+    this.lid = undefined;
+    this.lidOpen = false;
     if (!id) return;
-    const model = this.studies.get(id) ?? this.objects[id].clone();
-    this.studies.set(id, model);
+    let model = this.studies.get(id);
+    if (!model) {
+      model = new T.Group();
+      const parts: Id[] =
+        id === "ark-of-the-covenant"
+          ? [id, "atonement-cover"]
+          : id === "bread-table"
+            ? [id, "bread-of-the-presence"]
+            : [id];
+      for (const part of parts) {
+        const copy = this.objects[part].clone();
+        for (const child of copy.children)
+          if (child.userData.curtainSide) child.scale.z = 1;
+        model.add(copy);
+      }
+      this.studies.set(id, model);
+    }
+    if (id === "lampstand")
+      this.displayLamp = model.getObjectByName("lampstand") as T.Group;
+    if (id === "ark-of-the-covenant") {
+      this.lid = model.getObjectByName("atonement-cover") as T.Group;
+      this.lid.visible = true;
+    }
     const box = new T.Box3().setFromObject(model);
     model.position.sub(box.getCenter(new V()));
     this.display.add(model);
     this.radius = box.getSize(new V()).length() / 2;
     this.distance = 1;
     this.pitch = id === "court" ? 0.93 : id === "east-gate" ? 0.15 : 0.39;
-    this.yaw = id === "east-gate" ? 0.18 : 0.67;
+    this.yaw =
+      id === "east-gate" || id === "inner-veil" || id === "tent-screen"
+        ? 0.18
+        : 0.67;
+    if (id === "lampstand") {
+      this.yaw = -0.6;
+      this.pitch = 0.16;
+      this.distance = 0.84;
+    }
+    if (id === "atonement-cover" || id === "ark-of-the-covenant") {
+      this.yaw = 1.17;
+      this.pitch = 0.23;
+    }
+    if (id === "coverings" || id === "framework") {
+      this.yaw = 1.14;
+      this.pitch = 0.47;
+    }
   }
   look(dx: number, dy: number) {
+    if (!this.selected && this.section) return this.study.drag(dx, dy);
     if (!this.selected) return this.movement.look(dx, dy);
     this.motion.drag(dx, dy);
   }
   zoom(dy: number) {
+    if (!this.selected && this.section) return this.study.zoom(dy);
     if (!this.selected) return this.movement.zoom(dy);
     this.motion.zoom(dy);
   }
@@ -196,8 +281,16 @@ export class View {
   }
   // Prefer the nearby furnishing over an object seen through the entrance.
   nearby() {
-    if (this.movement.mode === "fly") return;
-    const { x, z } = this.camera.position;
+    if (this.section || this.movement.mode === "fly") return;
+    const { x, z } = this.movement.observer;
+    if (this.place === "most-holy-place") return "ark-of-the-covenant";
+    if (this.place === "holy-place") {
+      if (x < -28.4) return "inner-veil";
+      if (x < -23) return "incense-altar";
+      if (x < -16) return z < 0 ? "bread-table" : "lampstand";
+      return;
+    }
+    if (Math.abs(x + 10) < 5 && Math.abs(z) < 5) return "tent-screen";
     if (Math.abs(x - 50) < 12 && Math.abs(z) < 11) return "east-gate";
     if (Math.hypot(x - 23, z) < 9) return "bronze-altar";
     if (Math.hypot(x - 5, z) < 7) return "bronze-basin";
@@ -205,21 +298,36 @@ export class View {
   pick(x: number, y: number) {
     this.ray.setFromCamera(
       new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight),
-      this.camera,
+      this.section ? this.study.camera : this.camera,
     );
-    const hit = this.ray.intersectObjects<T.Object3D>(
-      [...Object.values(this.objects), this.landscape.tents],
-      true,
-    )[0];
+    // The raycaster also intersects invisible nodes. Respect the cut planes and
+    // omit hidden roof meshes when the visitor selects furniture from above.
+    const models = this.section
+      ? this.study.models
+      : [...Object.values(this.objects), this.landscape.tents];
+    this.ray.near = this.section ? this.study.camera.near : 0;
+    const hit = this.ray
+      .intersectObjects<T.Object3D>(models, true)
+      .find(hit => {
+        for (let node: T.Object3D | null = hit.object; node; node = node.parent)
+          if (!node.visible) return false;
+        return true;
+      });
     if (hit?.object === this.landscape.tents && hit.instanceId !== undefined)
       return this.landscape.sites[hit.instanceId].id;
     if (hit) {
       let o = hit.object;
-      while (o.parent && o.parent !== this.scene) o = o.parent;
+      while (
+        o.parent &&
+        o.parent !== this.scene &&
+        o.parent !== this.study.scene
+      )
+        o = o.parent;
       return o.name as Id;
     }
   }
   walk(x: number, y: number) {
+    if (this.section) return;
     this.ray.setFromCamera(
       new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight),
       this.camera,
@@ -229,8 +337,13 @@ export class View {
   }
   positionPins(pins: Record<Id, HTMLElement>) {
     const visible: T.Vector3[] = [];
+    const markers = markerRooms[this.movement.room];
     for (const id of ids) {
       const pin = pins[id];
+      if (!markers.includes(id)) {
+        pin.hidden = true;
+        continue;
+      }
       const a = anchors[id];
       const p = a.clone();
       if (this.movement.mode !== "fly" && id === "east-gate") {
@@ -262,7 +375,10 @@ export class View {
       this.night ? 0 : 1,
       this.reduced.matches ? 1 : Math.min(1, dt * 6),
     ));
+    if (!this.reduced.matches) this.elapsed += dt;
     if (this.selected) {
+      if (this.selected === "lampstand" && this.displayLamp)
+        flicker(this.displayLamp, this.elapsed);
       this.updateOrbit(dt);
       this.orbit.position.setFromSphericalCoords(
         (this.radius * 4.25 * this.distance) / Math.min(1, this.orbit.aspect),
@@ -284,8 +400,12 @@ export class View {
       this.renderer.render(this.studio, this.orbit);
       return;
     }
+    if (this.section) {
+      this.study.frame(dt);
+      this.renderer.render(this.study.scene, this.study.camera);
+      return;
+    }
     this.movement.update(dt);
-    if (!this.reduced.matches) this.elapsed += dt;
     this.sun.color.setRGB(0.32 + 0.68 * day, 0.49 + 0.41 * day, 1 - 0.25 * day);
     this.sun.intensity = 0.52 + 1.78 * day;
     this.sky.color.setRGB(0.29 + 0.57 * day, 0.46 + 0.46 * day, 1);
@@ -296,6 +416,16 @@ export class View {
     );
     this.sky.intensity = 0.39 + 1.06 * day;
     this.scene.environmentIntensity = 0.1 + 0.29 * day;
+    this.sanctuary(
+      this.elapsed,
+      this.bright,
+      this.movement.observer,
+      this.camera.position,
+    );
+    if (this.place !== "courtyard") {
+      this.sky.intensity = this.bright ? 1.35 : 0.2 + 0.31 * day;
+      this.scene.environmentIntensity = this.bright ? 0.67 : 0.12 + 0.1 * day;
+    }
     this.fire(this.elapsed);
     this.landscape.update(day, this.elapsed);
     this.renderer.render(this.scene, this.camera);

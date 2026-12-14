@@ -12,10 +12,7 @@ for (let i = 0; i < 60; i++) movement.update(1 / 60);
 const end = project();
 console.log("Left drag, projected X", start.x, frame.x, end.x);
 assert(end.x < start.x, "The scene should follow a left drag");
-assert(
-  frame.x > end.x && frame.x < start.x,
-  "The first frame should apply only part of the drag",
-);
+assert.equal(frame.x, end.x, "No camera drift after the last drag sample");
 movement.reset();
 movement.walkTo(new Vector3(15, 0, 10));
 assert.equal(
@@ -54,3 +51,91 @@ assert(
   "Scroll input is spread over frames",
 );
 console.log("Aerial drag, click and wheel checks passed");
+
+movement.visit("holy-place");
+const initialHeading = camera.rotation.clone();
+const entrance = camera.position.clone();
+movement.walkTo(new Vector3(-12, 0, -2));
+for (let i = 0; i < 60; i++) movement.update(1 / 60);
+assert(camera.position.z < -1.9);
+assert(
+  camera.rotation.equals(initialHeading),
+  "A ground click should not pull the view sideways",
+);
+movement.visit("holy-place");
+movement.translate(0, 100);
+movement.update(1 / 60);
+assert(camera.position.x < entrance.x - 1);
+assert(camera.rotation.equals(initialHeading));
+const stopped = camera.position.clone();
+movement.update(1 / 60);
+assert(camera.position.equals(stopped), "Drag should end without coasting");
+movement.translate(0, -100);
+movement.update(1 / 60);
+assert(camera.position.distanceTo(entrance) < 0.001);
+movement.translate(0, 1200);
+movement.update(1 / 60);
+assert(
+  camera.position.x >= -25.65 && camera.position.x < -25,
+  "Pointer travel respects altar collision",
+);
+movement.reset();
+const yaw = camera.rotation.clone();
+const origin = camera.position.clone();
+movement.translate(75, 85);
+movement.update(1 / 60);
+assert(camera.rotation.equals(yaw));
+assert.equal(camera.position.y, origin.y);
+assert(camera.position.distanceTo(origin) > 1);
+
+movement.visit("holy-place");
+movement.switch("third");
+const previous = camera.position.clone();
+let biggest = 0;
+for (let frame = 0; frame < 120; frame++) {
+  movement.translate(0, 2);
+  movement.update(1 / 60);
+  biggest = Math.max(biggest, previous.distanceTo(camera.position));
+  previous.copy(camera.position);
+}
+assert(
+  biggest < 0.2,
+  "Third-person camera jumped " + biggest + " cubits as the screen cleared",
+);
+
+// Scrolling out indoors should reveal more floor without moving the visitor.
+function scroll(delta) {
+  movement.zoom(delta);
+  for (let i = 0; i < 45; i++) movement.update(1 / 60);
+}
+for (const room of ["holy-place", "most-holy-place"]) {
+  for (const mode of ["first", "third"]) {
+    movement.visit(room);
+    movement.switch(mode);
+    const feet = movement.observer.clone();
+    const eye = camera.position.clone();
+    const pitch = camera.rotation.x;
+    const lens = camera.fov;
+    scroll(120);
+    assert(
+      camera.position.y > eye.y + 0.3,
+      room + " scroll-out should lift the " + mode + " camera",
+    );
+    assert(camera.fov > lens);
+    assert(camera.rotation.x < pitch);
+    assert(camera.position.x > eye.x || mode === "third");
+    assert(movement.observer.equals(feet));
+    scroll(-120);
+    assert(camera.position.distanceTo(eye) < 1e-5);
+    assert(Math.abs(camera.rotation.x - pitch) < 1e-5);
+    assert(Math.abs(camera.fov - lens) < 1e-5);
+    for (let i = 0; i < 6; i++) scroll(120);
+    assert(camera.position.y < 9.35);
+    assert(
+      room === "holy-place"
+        ? camera.position.x < -10.85
+        : camera.position.x < -30.78,
+    );
+    assert(Math.abs(camera.position.z) < 4.08);
+  }
+}

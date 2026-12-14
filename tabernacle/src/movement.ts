@@ -1,3 +1,4 @@
+import { roomAt, type Room } from "./rooms.js";
 import { Motion } from "./motion.js";
 import * as T from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -17,7 +18,7 @@ const barriers = [
   [50, 50, 2, 25, 5.5],
   [50, 53.8, -25, -10, 5],
   [50, 53.8, 10, 25, 5],
-  [-40.5, -9.5, -8, 8, 11],
+
   [20.2, 25.8, -2.8, 2.8, 3.7],
   [19, 27, -2.8, -2.7, 1.6],
   [19, 27, 2.7, 2.8, 1.6],
@@ -25,6 +26,32 @@ const barriers = [
 ].map(([x1, x2, z1, z2, height]) =>
   new T.Box3(v(x1, 0, z1), v(x2, height, z2)).expandByScalar(0.85),
 );
+
+// Clearance includes the visitor's shoulders. Leave a passage between the
+// second and third posts on the south half of the screen and through the veil.
+const interiorBounds = [
+  [-40.7, -9.6, -8.3, -4.08, 10.6],
+  [-40.7, -9.6, 4.08, 8.3, 10.6],
+  [-41, -39.05, -5, 5, 10.6],
+  [-10.85, -9.15, -5, 0.82, 10.6],
+  [-10.85, -9.15, 1.68, 5, 10.6],
+  [-30.78, -29.22, -5, -0.91, 10.6],
+  [-30.78, -29.22, 0.91, 5, 10.6],
+  [-21.97, -18.03, -4.2, -1.84, 2.55], // table and poles
+  [-21.5, -18.5, 1.6, 4.2, 3.65], // lampstand
+  [-28.35, -25.65, -1.09, 1.09, 2.7], // incense altar
+  [-37.81, -32.19, -1.45, 1.45, 3.82], // ark and poles
+];
+for (const [a, b, c, d, h] of interiorBounds)
+  barriers.push(new T.Box3(v(a, -0.1, c), v(b, h, d)));
+barriers.push(new T.Box3(v(-40.7, 9.35, -5.5), v(-9.5, 11, 5.5)));
+// The posts and incense altar leave a narrow but walkable turning space.
+const portals = [
+  v(-9, 0, 1.25),
+  v(-11, 0, 1.25),
+  v(-28.8, 0, 0),
+  v(-31.1, 0, 0),
+];
 
 // The hanging cord only obstructs a raised camera.
 barriers.push(new T.Box3(v(49.7, 4.7, -2), v(50.3, 5.3, 2)));
@@ -55,7 +82,7 @@ const corners = barriers
   .filter(p => !blocked(p));
 
 function route(from: T.Vector3, to: T.Vector3) {
-  const nodes = [from, to, ...corners];
+  const nodes = [from, to, ...portals, ...corners];
   const cost = nodes.map(() => Infinity);
   const previous: number[] = [];
   const pending = new Set(nodes.keys());
@@ -100,13 +127,41 @@ export class Movement {
   private readonly trial = v();
   private path: T.Vector3[] = [];
   private motion = new Motion();
+  private travel = new T.Vector2();
   private boom = 9;
-  private lens = 57;
+  private eyeLens = 57;
+  private lens = this.eyeLens;
 
   constructor(scene: T.Scene, camera: T.PerspectiveCamera) {
     this.camera = camera;
     scene.add(this.person.body);
     this.reset();
+  }
+
+  get observer() {
+    return this.mode === "fly" ? this.aerial : this.person.body.position;
+  }
+  get room() {
+    return roomAt(this.observer);
+  }
+  visit(room: Room) {
+    if (room === "courtyard") {
+      this.reset();
+      return;
+    }
+    this.stop();
+    this.mode = this.lastWalk = "first";
+    const holy = room === "holy-place";
+    this.person.body.position.set(holy ? -12 : -31.6, 0, holy ? 0 : 3.27);
+    this.heading.set(
+      holy ? -0.16 : -0.415,
+      holy ? Math.PI / 2 : Math.atan2(3.4, 3.27),
+      0,
+    );
+    this.person.body.rotation.y = this.heading.y;
+    this.boom = 9;
+    this.lens = this.eyeLens = holy ? 64 : 61;
+    this.update(0);
   }
 
   reset() {
@@ -117,7 +172,7 @@ export class Movement {
     this.lastWalk = "first";
     this.mode = "fly";
     this.boom = 9;
-    this.lens = 57;
+    this.lens = this.eyeLens = 57;
     this.aerial.set(103, 53, 56);
     this.flight.set(-Math.atan2(52, Math.hypot(91, 56)), Math.atan2(91, 56), 0);
     this.update(0);
@@ -126,6 +181,7 @@ export class Movement {
   stop() {
     this.keys.clear();
     this.motion.clear();
+    this.travel.set(0, 0);
     this.path = [];
   }
 
@@ -139,6 +195,11 @@ export class Movement {
         .copy(this.person.body.position)
         .addScaledVector(this.forward(this.heading.y), -27);
       this.aerial.y = 25;
+      if (roomAt(this.person.body.position) !== "courtyard") {
+        this.aerial.copy(this.person.body.position);
+        this.aerial.y = 7;
+        this.flight.x = -0.6;
+      }
     } else {
       this.lastWalk = mode;
     }
@@ -149,6 +210,12 @@ export class Movement {
   look(dx: number, dy: number) {
     this.motion.drag(dx, dy);
     if (this.mode !== "fly") this.path = [];
+  }
+
+  translate(dx: number, dy: number) {
+    this.path = [];
+    this.travel.x += dx;
+    this.travel.y += dy;
   }
 
   zoom(delta: number) {
@@ -180,6 +247,7 @@ export class Movement {
     const target = v(clamp(point.x, -71, 71), 0, clamp(point.z, -44, 44));
     if (blocked(target)) return;
     this.motion.clear();
+    this.travel.set(0, 0);
     this.path = route(this.person.body.position, target);
   }
 
@@ -206,6 +274,17 @@ export class Movement {
     }
   }
 
+  // Use the wide end of the existing zoom range to frame the floor and
+  // furnishings. Ease back to eye level as the visitor exits the tent.
+  private roomOverview(p: T.Vector3) {
+    if (this.room === "courtyard") return 0;
+    const wide =
+      this.mode === "third"
+        ? (this.boom - 9) / 3.5
+        : (this.lens - this.eyeLens) / 14;
+    return clamp(wide, 0, 1) * T.MathUtils.smoothstep(-p.x, 10, 12);
+  }
+
   update(dt: number) {
     const flying = this.mode === "fly";
     const angles = flying ? this.flight : this.heading;
@@ -216,12 +295,29 @@ export class Movement {
     const rise = flying ? pressed("KeyE") - pressed("KeyQ") : 0;
     const boost = pressed("ShiftRight", "ShiftLeft");
     const speed =
-      (flying ? 10 + this.aerial.y * 0.38 : 4.3) * (boost ? 1.9 : 1);
+      (this.room !== "courtyard"
+        ? flying
+          ? 4
+          : 2.5
+        : flying
+          ? 10 + this.aerial.y * 0.38
+          : 4.3) * (boost ? 1.9 : 1);
     const body = this.person.body;
     const p = flying ? this.aerial : body.position;
     const oldX = body.position.x,
       oldZ = body.position.z;
 
+    if (this.travel.lengthSq()) {
+      // Pull down to move forward. In flight, pan the ground with the
+      // pointer, scaling the distance with height. Never change altitude.
+      const scale = flying ? Math.max(12, p.y) * 0.0018 : 0.022;
+      this.delta
+        .set(flying ? -this.travel.x : this.travel.x, 0, -this.travel.y)
+        .applyAxisAngle(T.Object3D.DEFAULT_UP, angles.y)
+        .multiplyScalar(scale);
+      this.travel.set(0, 0);
+      this.move(p, this.delta);
+    }
     if (front || right || rise) {
       this.path = [];
       this.delta
@@ -233,13 +329,10 @@ export class Movement {
     } else if (this.path.length) {
       const walker = body.position;
       const d = this.delta.subVectors(this.path[0], walker);
-      if (d.lengthSq() > 0.001) {
-        const yaw = Math.atan2(-d.x, -d.z);
-        const turn = yaw - this.heading.y;
-        this.heading.y +=
-          Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-10 * dt));
-      }
-      const stride = dt * (flying ? 4.3 : speed);
+      // The visitor turns with the path below. Keep the camera heading
+      // under the user's control even when walking around an obstacle.
+      const stride =
+        dt * (flying ? (roomAt(walker) === "courtyard" ? 4.3 : 2.5) : speed);
       if (d.length() <= stride) walker.copy(this.path.shift()!);
       else walker.addScaledVector(d.normalize(), stride);
     }
@@ -256,12 +349,30 @@ export class Movement {
     camera.rotation.copy(angles);
     camera.position.copy(p);
     body.visible = flying && p.distanceTo(body.position) > 5;
+    const overview = flying ? 0 : this.roomOverview(p);
     if (!flying) {
-      camera.position.y = 3.52;
+      camera.position.y = 3.52 + overview * 2.6;
+      camera.rotation.x = Math.max(-1.55, angles.x - 0.27 * overview);
+      if (this.mode === "first" && overview > 0) {
+        // The camera may retreat within the room, even while the visitor
+        // stands still. Stop at the screen or veil even if the cloth is open.
+        const back = this.forward(angles.y).negate();
+        const eye = camera.position;
+        const open = clearance(
+          eye,
+          this.trial.copy(eye).addScaledVector(back, 2.4),
+        );
+        const distance = Math.min(2.25 * overview, Math.max(0, open - 0.15));
+        const chamber = this.room === "holy-place";
+        const west = chamber ? -29.1 : -39;
+        const east = chamber ? -11 : -30.9;
+        eye.addScaledVector(back, distance);
+        eye.x = clamp(eye.x, Math.min(p.x, west), Math.max(p.x, east));
+      }
       if (this.mode === "third") {
         const pitch = clamp(angles.x - 0.17, -1.42, 0.09);
         const pivot = this.pivot.copy(p);
-        pivot.y = 2.48;
+        pivot.y = 2.48 + 1.25 * overview;
         const back = this.direction
           .set(0, 0, 1)
           .applyAxisAngle(xAxis, pitch)
@@ -270,20 +381,26 @@ export class Movement {
           pivot,
           this.trial.copy(pivot).addScaledVector(back, this.boom),
         );
-        if (limit > 3.5) {
-          body.visible = true;
-          camera.rotation.x = pitch;
-          camera.position.copy(pivot).addScaledVector(back, limit - 0.15);
-        }
+        // Retract continuously to eye level near a wall. A hard switch
+        // between the two camera positions used to jump several cubits.
+        const blend = T.MathUtils.smoothstep(limit, 1.1, 4.6);
+        const offset = Math.max(0, limit - 0.15) * blend;
+        camera.rotation.x = T.MathUtils.lerp(camera.rotation.x, pitch, blend);
+        camera.position.lerp(pivot, blend).addScaledVector(back, offset);
+        body.visible = offset > 1.5;
       }
     }
     const fov = flying
       ? clamp(45 / camera.aspect, 45, 104)
       : this.mode === "third"
-        ? 52
+        ? 52 + 12 * overview
         : this.lens;
-    if (camera.fov !== fov) {
-      camera.fov = fov;
+    const adaptive =
+      this.room === "courtyard"
+        ? fov
+        : Math.min(108, fov / Math.min(1, camera.aspect));
+    if (camera.fov !== adaptive) {
+      camera.fov = adaptive;
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();

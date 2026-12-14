@@ -1,6 +1,6 @@
-# Graphe courtyard
+# Graphe Tabernacle
 
-This standalone application renders the first playable part of Moses' Tabernacle in the browser. The desert, tents, courtyard, altar, basin, cloth and walking figure are generated locally. All text and fonts ship with the build.
+Explore the courtyard and both rooms of Moses' Tabernacle in the browser. The application generates the desert, tents, cloth, furnishings and walking figure locally. All text and fonts ship with the build.
 
 ## Run locally
 
@@ -26,13 +26,26 @@ Choose First person to stand at the gate. Walk through the opening with W, then 
 | Walk or fly                       | WASD, arrows or touch pad. Hold Shift for faster travel.         |
 | Walk to a point                   | Click or tap reachable ground.                                   |
 | Look around                       | Drag the scene.                                                  |
+| Move with the mouse               | Hold Ctrl and drag, or toggle Move. Pull down to go forward.     |
 | Change distance or field of view  | Scroll or pinch.                                                 |
 | Cycle camera or toggle flight     | C or F. Use Q and E to descend and ascend.                       |
 | Open object list, inspect, close  | M, Space, Escape.                                                |
 | Rotate an isolated model          | Drag or use arrow keys. Use the zoom buttons, + or − for detail. |
 | Hide controls or show performance | H or P. Tap to restore hidden controls.                          |
 
-The day and night buttons work during inspection. Language changes retain the camera and selected object. Day or night persists when storage is available. Measurements show cubits and approximate meters using 0.45 m per cubit. The reconstruction notes follow the [site plan](../docs/tabernacle/ARCHITECTURE.md) and [object catalog](../docs/tabernacle/OBJECTS.md). The camera and the illustrative visitor share one exploration mode. The sanctuary interior, historical role permissions, ceremonies, full camp and narration belong to later milestones.
+On foot, pull down to go forward, push up to step back, and drag sideways to sidestep. In aerial view, Ctrl-drag pans the landscape at the same altitude. The four-arrow **Move** button keeps this mode on until you select it again. You can still click the ground to walk or click an object to inspect it.
+
+The day and night buttons work during inspection. Language changes retain the camera and selected object. Day or night persists when storage is available. Measurements show cubits and approximate meters using 0.45 m per cubit. The reconstruction notes follow the [site plan](../docs/tabernacle/ARCHITECTURE.md) and [object catalog](../docs/tabernacle/OBJECTS.md). The camera and the illustrative visitor share one exploration mode. Historical role permissions, ceremonies, the full camp and narration belong to later milestones.
+
+## Visit the sanctuary
+
+Open **Sanctuary** above the compass or walk west from the basin. The entrance screen gathers just left of the middle post as you approach from the east. In the [Holy Place](http://127.0.0.1:4173/en/tabernacle/?place=holy-place), turn left to inspect the seven lamps and right to inspect the table. Walk around the incense altar and return to the centerline to pass through the veil. A notice explains historical access. You can explore both rooms as an observer.
+
+Scroll down or pinch inward in either room to raise the camera and pull back for a [wider view](../docs/tabernacle/interior/wide.jpg). Your feet stay in place. Scroll up or spread your fingers to return to eye level.
+
+In the [Most Holy Place](http://127.0.0.1:4173/en/tabernacle/?place=most-holy-place), select the chest or press Space to examine the [ark](http://127.0.0.1:4173/en/tabernacle/?place=most-holy-place&object=ark-of-the-covenant). Choose **Reveal tablets** to lift the cover out of the inspection view. The ark in the room stays closed. Select the cover itself for a separate view of the cherubim.
+
+The location button now shows the room name. Open it to turn on **Study lighting**, see the [plan](http://127.0.0.1:4173/en/tabernacle/?place=plan), [longitudinal section](http://127.0.0.1:4173/en/tabernacle/?place=longitudinal), [cross section](http://127.0.0.1:4173/en/tabernacle/?place=transverse) or [roof layers](http://127.0.0.1:4173/en/tabernacle/?place=layers). In a study view, drag to pan and scroll to zoom. Click a material to hide or restore its layer. Press Escape to return to your previous position. See the [interior screenshots and test notes](../docs/tabernacle/interior/README.md).
 
 ## Build and deploy
 

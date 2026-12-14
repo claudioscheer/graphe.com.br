@@ -62,8 +62,38 @@ walk(1);
 walk(10, "KeyW");
 assert.ok(
   camera.position.x >= -9.5 && camera.position.x < -8,
-  "No walking through the tent",
+  "Central post blocks a straight walk into the tent",
 );
+m.walkTo(new Vector3(-14, 0, 0));
+walk(6);
+assert.equal(m.room, "holy-place");
+assert.ok(camera.position.distanceTo(new Vector3(-14, 3.52, 0)) < 0.05);
+m.walkTo(new Vector3(-31.4, 0, 0));
+walk(12);
+assert.equal(m.room, "most-holy-place");
+assert.ok(camera.position.distanceTo(new Vector3(-31.4, 3.52, 0)) < 0.05);
+m.switch("fly");
+walk(2, "KeyE");
+assert(camera.position.y >= 9 && camera.position.y < 10, "Roof stops flight");
+m.switch("first");
+m.walkTo(new Vector3(-6, 0, 0));
+walk(16);
+assert.equal(m.room, "courtyard");
+assert.ok(camera.position.distanceTo(new Vector3(-6, 3.52, 0)) < 0.05);
+m.visit("holy-place");
+walk(10, "KeyW");
+assert.ok(
+  camera.position.x >= -25.65 && camera.position.x < -25,
+  "Incense altar blocks travel",
+);
+m.visit("most-holy-place");
+walk(3, "KeyW");
+assert.ok(
+  camera.position.z >= 1.45 && camera.position.z < 1.55,
+  "Ark blocks travel",
+);
+m.visit("courtyard");
+assert.equal(m.mode, "fly");
 console.log("Movement and collision checks passed");
 
 process.env.PORT = "0";
@@ -269,7 +299,176 @@ try {
     await p.mouse.wheel(0, -120);
     await click("close");
   }
+  // The study views and inspection links keep the walk separate from
+  // cutaways, including after a language change and browser navigation.
+  const visit = async place => {
+    await click("places");
+    await click(place, "#popup");
+    assert.equal(new URL(p.url()).searchParams.get("place"), place);
+  };
+  await visit("holy-place");
+  assert((await p.locator("#notice").innerText()).includes(ui.priests.es));
+  const lamp = button(p, "lampstand", "#pins");
+  const firstPosition = await lamp.boundingBox();
+  const bearing = await p.locator("#compass").innerText();
+  const dragFrom = async (x, y, dy) => {
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x, y + dy, { steps: 5 });
+    await p.mouse.up();
+  };
+  const lampX = async () => (await lamp.boundingBox()).x;
+  // Zooming out brings the lamp toward the center of the wider frame.
+  await p.mouse.move(490, 385);
+  await p.mouse.wheel(0, 120);
+  await p.waitForFunction(
+    x =>
+      document
+        .querySelector('#pins [data-action="lampstand"]')
+        .getBoundingClientRect().x >
+      x + 10,
+    firstPosition.x,
+  );
+  await p.mouse.wheel(0, -120);
+  await p.waitForFunction(
+    x =>
+      Math.abs(
+        document
+          .querySelector('#pins [data-action="lampstand"]')
+          .getBoundingClientRect().x - x,
+      ) < 2,
+    firstPosition.x,
+  );
+  assert.equal(await p.locator("#compass").innerText(), bearing);
+  // A pull can start on a marker without inspecting it or rotating the view.
+  await p.keyboard.down("Control");
+  await dragFrom(firstPosition.x + 22, firstPosition.y + 22, 90);
+  await p.keyboard.up("Control");
+  await p.waitForFunction(
+    x =>
+      document
+        .querySelector('#pins [data-action="lampstand"]')
+        .getBoundingClientRect().x <
+      x - 25,
+    firstPosition.x,
+  );
+  assert(await p.locator("aside").isHidden());
+  assert.equal(await p.locator("#compass").innerText(), bearing);
+  await click("drag-move");
+  await dragFrom(510, 360, -90);
+  await p.waitForFunction(
+    x =>
+      Math.abs(
+        document
+          .querySelector('#pins [data-action="lampstand"]')
+          .getBoundingClientRect().x - x,
+      ) < 2,
+    firstPosition.x,
+  );
+  assert(Math.abs((await lampX()) - firstPosition.x) < 2);
+  await click("drag-move");
+  // Stationary jitter should still count as one click.
+  const mx = firstPosition.x + 22,
+    my = firstPosition.y + 22;
+  await p.mouse.move(mx, my);
+  await p.mouse.down();
+  for (const shift of [2, -2, 1, -1, 0]) await p.mouse.move(mx + shift, my);
+  await p.mouse.up();
+  await p.waitForSelector("aside h2");
+  assert.equal(
+    await p.locator("aside h2").innerText(),
+    catalog.lampstand.name.es,
+  );
+  const action = button(p, "holy-place", "aside");
+  const gap = await action.evaluate(el => ({
+    padding: parseFloat(getComputedStyle(el).paddingLeft),
+    margin:
+      el.parentElement.nextElementSibling.getBoundingClientRect().top -
+      el.getBoundingClientRect().bottom,
+  }));
+  assert(gap.padding >= 14 && gap.margin >= 14);
+  await click("language");
+  const checkLanguageMenu = async () => {
+    const trigger = await button(p, "language").boundingBox();
+    const popup = await p.locator("#popup.language").boundingBox();
+    assert(Math.abs(trigger.x + trigger.width - popup.x - popup.width) < 1);
+    const gap = popup.y - trigger.y - trigger.height;
+    assert(gap >= 6 && gap <= 14);
+  };
+  await checkLanguageMenu();
+  console.log(
+    "Pointer travel, jitter, button spacing and menu alignment passed",
+  );
+  await click("pt");
+  assert.equal(
+    p.url(),
+    base + routes.pt + "?place=holy-place&object=lampstand",
+  );
+  await click("close");
+  assert.equal(
+    await button(p, "places").getAttribute("aria-label"),
+    ui["holy-place"].pt,
+  );
+  await click("places");
+  await click("light");
+  await click("places");
+  assert.equal(await button(p, "light").getAttribute("aria-pressed"), "true");
+  await click("most-holy-place", "#popup");
+  assert((await p.locator("#notice").innerText()).includes(ui.veilAccess.pt));
+  await p.keyboard.press("Space");
+  assert.equal(
+    await p.locator("aside h2").innerText(),
+    catalog["ark-of-the-covenant"].name.pt,
+  );
+  await click("tablets");
+  assert.equal(await button(p, "tablets").innerText(), ui.cover.pt);
+  await click("tablets");
+  assert.equal(await button(p, "tablets").innerText(), ui.tablets.pt);
+  await click("close");
+  await visit("plan");
+  assert(
+    (await p.locator("#dimensions").innerText()).includes("10 côvados ≈ 4,5 m"),
+  );
+  // Pick the lid in the center of the west chamber, using its actual
+  // projected width so the test also works for taller or wider viewports.
+  const west = await p.locator("#dimensions>div").first().boundingBox();
+  await p.mouse.click(west.x + west.width / 2, 310);
+  await p.waitForSelector("aside h2");
+  assert.equal(
+    await p.locator("aside h2").innerText(),
+    catalog["atonement-cover"].name.pt,
+  );
+  await p.goBack();
+  assert(await p.locator("aside").isHidden());
+  await click("language");
+  await click("es");
+  await p.keyboard.press("Escape");
+  assert.equal(
+    await button(p, "places").getAttribute("aria-label"),
+    ui["most-holy-place"].es,
+  );
+  for (const section of ["longitudinal", "transverse", "layers"]) {
+    await visit(section);
+    assert(
+      (await p.locator("#notice").innerText()).includes(
+        ui[section + "Note"].es,
+      ),
+    );
+  }
+  for (const layer of ["skins", "ram", "goat", "linen"]) {
+    await click(layer);
+    assert.equal(await button(p, layer).getAttribute("aria-pressed"), "false");
+    await click(layer);
+  }
+  await p.keyboard.press("Escape");
+  console.log("Interior, ark, section picking, lighting and coverings passed");
   await p.setViewportSize({ width: 390, height: 824 });
+  await button(p, "language").tap();
+  await checkLanguageMenu();
+  await p.keyboard.press("Escape");
+  await button(p, "places").tap();
+  await button(p, "holy-place", "#popup").tap();
+  assert((await p.locator("#notice").innerText()).includes(ui.priests.es));
   await button(p, "objects").tap();
   await button(p, "bronze-altar", "#popup").tap();
   assert.equal(

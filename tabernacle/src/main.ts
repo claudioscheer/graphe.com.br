@@ -10,8 +10,10 @@ import {
   createElement,
   Sun,
   Moon,
+  DoorOpen,
   Globe,
   ChevronDown,
+  Move,
   Maximize,
   Minimize,
   RotateCcw,
@@ -45,6 +47,7 @@ import {
   type Label,
   type Id,
 } from "./text.js";
+import { rooms, sections, studyPlace, isPlace, type Place } from "./rooms.js";
 import type { View } from "./view.js";
 
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) =>
@@ -80,6 +83,7 @@ let lang: Lang = locale(),
   view: View | undefined,
   failure: Label | undefined,
   showPins = true,
+  moveByDrag = false,
   popup = "",
   hidden = false;
 let activeCamp: CampId = "judah";
@@ -88,7 +92,13 @@ let hover: Id | CampId | undefined,
   focusBefore: HTMLElement | null = null;
 const marks = {} as Record<Id, HTMLButtonElement>;
 const t = (key: Label) => ui[key][lang];
-const path = (id?: Id) => routes[lang] + (id ? "?object=" + id : "");
+let destination: Place = "courtyard";
+function path(id?: Id) {
+  const params = new URLSearchParams();
+  if (destination !== "courtyard") params.set("place", destination);
+  if (id) params.set("object", id);
+  return routes[lang] + (params.size ? "?" + params : "");
+}
 const btn = (
   action: string,
   label: string,
@@ -103,6 +113,7 @@ const btn = (
   '" title="' +
   label +
   '" ' +
+  (image && !caption ? 'class="icon-only" ' : "") +
   (active === undefined ? "" : 'aria-pressed="' + active + '"') +
   ">" +
   (image ? icon(image) : "") +
@@ -139,12 +150,126 @@ function header() {
     (view && document.fullscreenEnabled
       ? btn("full", t("full"), document.fullscreenElement ? Minimize : Maximize)
       : "");
+  alignLanguageMenu();
+}
+const layerLabels = ["linen", "goat", "ram", "skins"] as const;
+const dimensions = $("#dimensions");
+let renderedPlace = "";
+function locationInfo() {
+  if (!view || view.selected) return;
+  const place = view.place;
+  // Keep a link to the current room after walking across a threshold.
+  // Back and Forward should still follow explicit menu selections.
+  if (place !== destination) {
+    destination = place;
+    history.replaceState(null, "", path());
+  }
+  const { x, y, z } = view.movement.observer;
+  const approaching =
+    place === "courtyard" && x >= -10 && x < -4 && Math.abs(z) < 5 && y < 9;
+  const veil = place === "holy-place" && x < -25;
+  const key = [lang, place, approaching, veil].join();
+  if (key === renderedPlace) return;
+  renderedPlace = key;
+  const caption = t(place === "courtyard" ? "sanctuary" : place);
+  $("#places").innerHTML = btn(
+    "places",
+    caption,
+    DoorOpen,
+    caption + icon(ChevronDown),
+  );
+  const notice = $("#notice");
+  notice.hidden = place === "courtyard" && !approaching;
+  dimensions.hidden = !view.section || view.section === "layers";
+  if (view.section === "layers") {
+    notice.innerHTML =
+      t("layersNote") +
+      '<div class="materials">' +
+      layerLabels
+        .map((name, i) =>
+          btn(
+            name,
+            t(name),
+            undefined,
+            t(name),
+            !view!.study.hiddenLayers.has(i),
+          ),
+        )
+        .join("") +
+      "</div>";
+  } else if (view.section) {
+    const lengths = view.section === "transverse" ? [10] : [10, 20];
+    dimensions.innerHTML = lengths
+      .map(
+        n =>
+          "<div><span>" +
+          n +
+          " " +
+          t("cubits") +
+          " " +
+          meters([n], lang) +
+          "</span></div>",
+      )
+      .join("");
+    view.study.positionRulers(dimensions);
+    notice.textContent = t(`${view.section}Note`) + " · " + t("reconstructed");
+  } else if (approaching)
+    notice.innerHTML = btn("holy-place", t("enter"), DoorOpen, t("enter"));
+  else if (!notice.hidden) {
+    const restricted = veil || place === "most-holy-place";
+    notice.innerHTML =
+      "<strong>" +
+      t("observer") +
+      "</strong> · " +
+      t(restricted ? "veilAccess" : "priests") +
+      (veil
+        ? btn("most-holy-place", t("beyond"), ArrowRight, t("beyond"))
+        : "");
+  }
+}
+function placeMenu() {
+  const option = (place: Place) =>
+    btn(
+      place,
+      t(place),
+      view?.place === place ? Check : undefined,
+      t(place),
+      view?.place === place,
+    );
+  return (
+    '<div class="rail"><h2>' +
+    t("sanctuary") +
+    "</h2>" +
+    btn("dismiss", t("close"), X) +
+    "</div>" +
+    rooms.map(option).join("") +
+    btn(
+      "light",
+      t("studyLight"),
+      view?.bright ? Check : Sun,
+      t("studyLight"),
+      view?.bright,
+    ) +
+    "<h3>" +
+    t("study") +
+    "</h3>" +
+    sections.map(option).join("")
+  );
+}
+function visit(place: Place) {
+  if (!view) return;
+  destination = place;
+  view.visit(place);
+  inspect();
+  canvas.focus();
 }
 function overlay() {
   if (!view) return;
   const id = view.selected;
   panel.hidden = !id;
-  pins.hidden = !showPins || !!id;
+  pins.hidden = !showPins || !!id || !!view.section;
+  document.body.classList.toggle("section", !!view.section);
+  locationInfo();
   for (const k of ids) {
     const mark = marks[k];
     mark.ariaLabel = catalog[k].name[lang];
@@ -152,6 +277,8 @@ function overlay() {
   }
   if (id) {
     const item = catalog[id];
+    const place = studyPlace(id);
+    const reveal = t(view.lidOpen ? "cover" : "tablets");
     panel.innerHTML =
       '<div class="rail">' +
       btn("close", t("close"), X) +
@@ -164,7 +291,7 @@ function overlay() {
       "</div>" +
       (item.size.length
         ? '<div class="measure">' +
-          item.size.join(" × ") +
+          item.size.map(n => n.toLocaleString(lang)).join(" × ") +
           " " +
           t("cubits") +
           "<div>" +
@@ -173,6 +300,19 @@ function overlay() {
           "<small>" +
           t("scale") +
           "</small></div>"
+        : "") +
+      (place
+        ? '<div class="study-actions">' +
+          (id === "ark-of-the-covenant"
+            ? btn("tablets", reveal, Eye, reveal)
+            : "") +
+          btn(
+            place,
+            t(place),
+            DoorOpen,
+            t(id === "tent-screen" ? "enter" : place),
+          ) +
+          "</div>"
         : "") +
       "<p>" +
       item.description[lang] +
@@ -196,6 +336,21 @@ function overlay() {
       "<span>" + icon(Rotate3D) + t("rotate") + "</span>",
       btn("in", t("zoom") + " +", Plus),
     ]);
+  } else if (view.section) {
+    footer.innerHTML =
+      btn(
+        "objects",
+        t("objects"),
+        BookOpen,
+        "<span>" + t("objects") + "</span>",
+      ) +
+      pieces([
+        btn("out", t("zoom") + " −", Minus),
+        btn("in", t("zoom") + " +", Plus),
+      ]) +
+      '<div class="end">' +
+      btn("return", t("close"), X, "<span>" + t("close") + "</span>") +
+      "</div>";
   } else {
     footer.innerHTML =
       '<div class="browse">' +
@@ -219,6 +374,13 @@ function overlay() {
         ),
       ) +
       '<div class="end">' +
+      btn(
+        "drag-move",
+        t("dragMove"),
+        Move,
+        "<span>" + t("move") + "</span>",
+        moveByDrag,
+      ) +
       btn("reset", t("reset"), RotateCcw) +
       btn(
         "controls",
@@ -228,7 +390,8 @@ function overlay() {
       ) +
       "</div>";
   }
-  touch.hidden = !!id;
+  canvas.classList.toggle("move", moveByDrag && !id && !view.section);
+  touch.hidden = !!id || !!view.section;
   touch.innerHTML = [
     ["KeyW", ArrowUp],
     ["KeyA", ArrowLeft],
@@ -324,6 +487,12 @@ function select(id: Id | CampId) {
       ?.focus({ preventScroll: true });
   } else menu("camps");
 }
+function alignLanguageMenu() {
+  if (popup !== "language") return;
+  const anchor = $('nav [data-action="language"]').getBoundingClientRect();
+  pop.style.setProperty("--language-top", anchor.bottom + 9 + "px");
+  pop.style.setProperty("--language-right", innerWidth - anchor.right + "px");
+}
 function menu(key = "") {
   const prev = popup;
   popup = prev === key ? "" : key;
@@ -339,7 +508,10 @@ function menu(key = "") {
   pop.className = popup;
   const trigger = $('[data-action="' + popup + '"]');
   trigger.setAttribute("aria-expanded", "true");
-  if (popup === "camps") {
+  if (popup === "places") {
+    pop.innerHTML = placeMenu();
+    pop.scrollTop = 0;
+  } else if (popup === "camps") {
     view?.landscape.highlight(activeCamp);
     pop.innerHTML = campPanel();
     pop.scrollTop = 0;
@@ -377,6 +549,7 @@ function menu(key = "") {
               ["move", "W A S D"],
               ["run", "Shift"],
               ["look", t("drag")],
+              ["dragMove", "Ctrl + " + t("drag")],
               ["zoom", t("wheel")],
               ["inspect", "Space"],
               ["switch", "C"],
@@ -400,7 +573,8 @@ function menu(key = "") {
       "</div>" +
       content;
   }
-  pop.querySelector("button")?.focus();
+  alignLanguageMenu();
+  pop.querySelector("button")?.focus({ preventScroll: true });
 }
 function inspect(id?: Id, historyChange = true) {
   if (!view) return;
@@ -420,7 +594,14 @@ function inspect(id?: Id, historyChange = true) {
 }
 function restore() {
   lang = locale();
-  const id = new URLSearchParams(location.search).get("object");
+  const params = new URLSearchParams(location.search);
+  const id = params.get("object");
+  const target = params.get("place") ?? "courtyard";
+  const next = isPlace(target) ? target : "courtyard";
+  if (next !== destination) {
+    destination = next;
+    view?.visit(next);
+  }
   const valid = ids.find(item => item === id);
   inspect(valid, false);
   if (!view) {
@@ -454,6 +635,7 @@ function dispatch(action: string) {
   if (action === "retry") return location.reload();
   if (
     action === "language" ||
+    action === "places" ||
     action === "controls" ||
     action === "objects" ||
     action === "camps"
@@ -474,15 +656,50 @@ function dispatch(action: string) {
     return;
   }
   if (!view) return;
+  if (isPlace(action)) return visit(action);
+  if (action === "return") {
+    view.section = undefined;
+    destination = view.movement.room;
+    return inspect();
+  }
+  const layer = layerLabels.findIndex(name => name === action);
+  if (layer >= 0 && view.section === "layers") {
+    view.study.toggleLayer(layer);
+    $("#notice [data-action=" + action + "]").setAttribute(
+      "aria-pressed",
+      String(!view.study.hiddenLayers.has(layer)),
+    );
+    return;
+  }
+  if (action === "drag-move") {
+    moveByDrag = !moveByDrag;
+    canvas.classList.toggle("move", moveByDrag);
+    $('[data-action="drag-move"]').setAttribute(
+      "aria-pressed",
+      String(moveByDrag),
+    );
+    canvas.focus();
+    return;
+  }
+  if (action === "light") {
+    view.bright = !view.bright;
+    canvas.focus();
+    return;
+  }
+  if (action === "tablets") {
+    view.toggleCover();
+    const button = $('aside [data-action="tablets"]');
+    const label = t(view.lidOpen ? "cover" : "tablets");
+    button.title = button.ariaLabel = label;
+    button.innerHTML = icon(Eye) + label;
+    return;
+  }
   if (ids.includes(action as Id)) return inspect(action as Id);
   if (modes.includes(action as (typeof modes)[number])) {
     view.movement.switch(action as (typeof modes)[number]);
     canvas.focus();
   }
-  if (action === "reset") {
-    view.movement.reset();
-    canvas.focus();
-  }
+  if (action === "reset") return visit("courtyard");
   if (action === "pins") {
     showPins = !showPins;
     canvas.focus();
@@ -541,13 +758,20 @@ document.addEventListener(
 );
 window.addEventListener("popstate", restore);
 document.addEventListener("fullscreenchange", header);
-window.addEventListener("resize", () => view?.resize());
-window.addEventListener("blur", () => view?.movement.stop());
+window.addEventListener("resize", () => {
+  view?.resize();
+  alignLanguageMenu();
+});
+window.addEventListener("blur", () => {
+  pointers.clear();
+  view?.movement.stop();
+});
 window.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     if (popup) dispatch("dismiss");
     else if (hidden) toggleHide();
     else if (view?.selected) inspect();
+    else if (view?.section) dispatch("return");
     return;
   }
   if (popup && e.key === "Tab") {
@@ -583,6 +807,11 @@ window.addEventListener("keydown", e => {
   if (e.code === "Space") {
     e.preventDefault();
     if (!e.repeat) {
+      if (view.section) {
+        const hit = hover ?? view.pick(innerWidth / 2, innerHeight / 2);
+        if (hit) select(hit);
+        return;
+      }
       const id =
         hover ??
         view.nearby() ??
@@ -595,6 +824,17 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyM" && !e.repeat) {
     if (hidden) toggleHide();
     menu("objects");
+    return;
+  }
+  if (view.section) {
+    if (e.key === "+" || e.key === "-") view.zoom(e.key === "+" ? -100 : 100);
+    if (e.code.startsWith("Arrow")) {
+      e.preventDefault();
+      view.look(
+        e.code === "ArrowLeft" ? 30 : e.code === "ArrowRight" ? -30 : 0,
+        e.code === "ArrowUp" ? 30 : e.code === "ArrowDown" ? -30 : 0,
+      );
+    }
     return;
   }
   const m = view.movement;
@@ -629,44 +869,73 @@ touch.addEventListener("pointerdown", e => {
   button.onlostpointercapture = () =>
     view?.movement.keys.delete(button.dataset.action!);
 });
-const pointers = new Map<number, { x: number; y: number }>();
-let moved = false,
-  drag = 0,
-  previousHover = 0;
-canvas.onpointerdown = e => {
-  if (!view) return;
-  canvas.focus();
-  canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  drag = 0;
-  moved = pointers.size > 1;
+type Pointer = {
+  x: number;
+  y: number;
+  travel: boolean;
+  dragging: boolean;
+  pin?: Id;
 };
+const pointers = new Map<number, Pointer>();
+let previousHover = 0;
+
+function startPointer(e: PointerEvent) {
+  if (!view || e.button !== 0 || (popup && popup !== "camps")) return;
+  const pin = (e.target as Element).closest<HTMLButtonElement>("#pins button")
+    ?.dataset.action as Id | undefined;
+  canvas.focus();
+  hideTip();
+  canvas.setPointerCapture(e.pointerId);
+  // Lock the operation for this gesture, even if Ctrl is released first.
+  const travel = !view.selected && !view.section && (moveByDrag || e.ctrlKey);
+  const pinch = pointers.size > 0;
+  if (pinch) for (const pointer of pointers.values()) pointer.dragging = true;
+  pointers.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY,
+    travel,
+    dragging: pinch,
+    pin,
+  });
+}
+canvas.onpointerdown = startPointer;
+pins.onpointerdown = startPointer;
+canvas.oncontextmenu = e => {
+  if (e.ctrlKey) e.preventDefault();
+};
+
+function dragPointer(p: Pointer, x: number, y: number) {
+  if (!view) return;
+  const other = [...pointers.values()].find(k => k !== p);
+  let dx = x - p.x,
+    dy = y - p.y;
+  if (!p.dragging) {
+    // Measure from the press, so tiny back-and-forth jitter stays a click.
+    const distance = Math.hypot(dx, dy);
+    if (distance <= 4) return;
+    p.dragging = true;
+    const fraction = 1 - 4 / distance;
+    dx *= fraction;
+    dy *= fraction;
+  }
+  if (other) {
+    view.zoom(
+      3 *
+        (Math.hypot(p.x - other.x, p.y - other.y) -
+          Math.hypot(x - other.x, y - other.y)),
+    );
+  } else if (p.travel) view.movement.translate(dx, dy);
+  else view.look(dx, dy);
+  p.x = x;
+  p.y = y;
+}
 canvas.onpointermove = e => {
   if (!view || (popup && popup !== "camps")) return;
   const x = e.clientX,
     y = e.clientY,
     p = pointers.get(e.pointerId);
   if (p) {
-    hideTip();
-    const other = [...pointers.values()].find(k => k !== p);
-    drag += Math.hypot(x - p.x, y - p.y);
-    if (!moved && drag > 4) {
-      moved = true;
-      // The first pointer event can span a long distance. Ignore just the
-      // initial dead zone, then let the frame loop ease in the remaining delta.
-      const fraction = 4 / drag;
-      p.x += (x - p.x) * fraction;
-      p.y += (y - p.y) * fraction;
-    }
-    if (other)
-      view.zoom(
-        3 *
-          (Math.hypot(p.x - other.x, p.y - other.y) -
-            Math.hypot(x - other.x, y - other.y)),
-      );
-    else if (moved) view.look(x - p.x, y - p.y);
-    p.x = x;
-    p.y = y;
+    dragPointer(p, x, y);
   } else if (
     e.pointerType === "mouse" &&
     !view.selected &&
@@ -686,21 +955,18 @@ canvas.onpointermove = e => {
   }
 };
 canvas.onpointerleave = hideTip;
-canvas.onpointercancel = e => {
+canvas.onlostpointercapture = canvas.onpointercancel = e => {
   pointers.delete(e.pointerId);
-  moved = true;
 };
 canvas.onpointerup = e => {
-  if (
-    !view ||
-    !pointers.delete(e.pointerId) ||
-    moved ||
-    (popup && popup !== "camps")
-  )
-    return;
+  const p = pointers.get(e.pointerId);
+  if (!view || !p) return;
+  if (!popup || popup === "camps") dragPointer(p, e.clientX, e.clientY);
+  pointers.delete(e.pointerId);
+  if (p.dragging || (popup && popup !== "camps")) return;
   if (hidden) return toggleHide();
   if (view.selected) return;
-  const id = view.pick(e.clientX, e.clientY);
+  const id = p.pin ?? view.pick(e.clientX, e.clientY);
   if (id) return select(id);
   if (popup === "camps") return menu();
   view.walk(e.clientX, e.clientY);
@@ -752,6 +1018,9 @@ async function start() {
       const dt = Math.min(0.07, (now - last) / 1000);
       last = now;
       view.frame(dt);
+      locationInfo();
+      if (!dimensions.hidden && !hidden && !view.selected)
+        view.study.positionRulers(dimensions);
       if (!pins.hidden && !hidden) view.positionPins(marks);
       if (!view.selected && !hidden) {
         const bearing =

@@ -1,6 +1,6 @@
 # Delivery and acceptance
 
-The first playable milestone starts at the eastern gate. We will use it to check scale, movement, material quality and frame times before producing all the interior models and ceremonies.
+The playable route now extends from the eastern gate through both rooms. See the [courtyard checks](courtyard/README.md) and [interior checks](interior/README.md). Role enforcement and ceremonies follow in later stages.
 
 ## Order of work
 

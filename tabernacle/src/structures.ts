@@ -1,3 +1,4 @@
+import { sanctuaryFinishes } from "./textiles.js";
 import * as T from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
@@ -7,7 +8,7 @@ const { PI, sin, cos } = Math;
 const vector = (p: Point) => new T.Vector3(...p);
 
 // Bake static parts into one draw per finish per independently inspectable object.
-class Model {
+export class Model {
   private batches = new Map<Finish, T.BufferGeometry[]>();
 
   add(m: Finish, g: T.BufferGeometry, center: Point, rotation?: T.Quaternion) {
@@ -238,7 +239,6 @@ function finishes() {
     gold: standard(0xf9be48, 0.58, 0.29),
     post: standard(0x815137),
     cord: standard(0xac8859),
-    red: standard(0x96342b),
     hair: standard(0x412d28),
   };
 }
@@ -355,67 +355,305 @@ function enclosure(p: Palette) {
   return { court: court.finish(0), "east-gate": gate.finish(50) };
 }
 
-function sanctuary(p: Palette) {
+type Fabrics = ReturnType<typeof sanctuaryFinishes>;
+type Wall = "north" | "south" | "west";
+function wall(section: Wall, p: Palette, plating: Finish) {
   const m = new Model();
-  // The tent's east end faces +X. Count five gold-covered posts at its screen.
-  for (let z = -5; z <= 5; z += 2.5) upright(m, p, 15, z, 10, true);
-  m.sheet(p.screen, 128, 36, [2, 1], (u, v) => {
-    const fold = 0.078 * sin(145 * u + v) + 0.064 * cos(90 * u - 1.5 * v);
-    return [14.75 + fold, 0.07 + v * 9.98, 10 * u - 5];
-  });
-  // Reveal narrow edges of each layer under the outer hide. Drapery lengths
-  // and seams of the red and outer skins are reconstructed.
-  for (const s of [-1, 1]) {
-    m.box(p.hair, [0, 5, s * 5], [30, 10, 0.17]);
-    m.box(p.gold, [0, 9.9, s * 5], [30, 0.24, 0.26]);
-    m.box(p.hair, [0, 10.11, s * 4.99], [30.2, 0.23, 0.42]);
-    m.box(p.red, [0, 10.22, s * 4.99], [30.45, 0.15, 0.5]);
-    m.sheet(p.red, 120, 9, [1, 1], (u, v) => {
-      const hem = 0.88 + 0.16 * cos(46 * u) + 0.09 * sin(81 * u);
-      return [
-        30.3 * (u - 0.5),
-        hem + (10.23 - hem) * v,
-        s * (5.22 + 0.036 * sin(69 * u + 4 * v)),
-      ];
-    });
-    m.sheet(p.hide, 180, 24, [5, 1.5], (u, v) => {
-      const hem =
-        1.33 + 0.19 * cos(46 * u) + 0.095 * sin(81 * u) + 0.085 * sin(130 * u);
-      const ripple =
-        0.065 * sin(69 * u + 4 * v) +
-        0.05 * cos(125 * u - v) +
-        0.045 * sin(237 * u);
-      return [
-        30.6 * (u - 0.5),
-        hem + (10.4 - hem) * v,
-        s * (5.34 + (1 - v) * 0.24 + ripple * sin(PI * (1 - v) * 0.7)),
-      ];
-    });
-    for (let x = -15; x <= 15; x += 5) {
-      tie(m, p, [x, 10.35, s * 5.3], [x, 0.24, s * 8]);
+  const back = section === "west",
+    length = back ? 10 : 30;
+  const side = section === "south" ? 1 : -1;
+  // Run along a wall with positive depth toward the room.
+  const at = (u: number, y: number, d: number): Point =>
+    back ? [-15 + d, y, u] : [u, y, side * (5 - d)];
+  const box = (
+    mat: Finish,
+    u: number,
+    y: number,
+    d: number,
+    w: number,
+    h: number,
+    t: number,
+  ) => {
+    m.box(mat, at(u, y, d), back ? [t, h, w] : [w, h, t]);
+  };
+  // The visible corner returns are half a cubit, with the rest of their
+  // width turned into the adjacent wall. Corner joinery is reconstructed.
+  const widths = back
+    ? [0.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.5]
+    : Array(20).fill(1.5);
+  let cursor = -length / 2;
+  for (const width of widths) {
+    const u = cursor + width / 2;
+    cursor += width;
+    // The lower ends go into two silver mortises beneath each upright.
+    box(plating, u, 5, 0, width - 0.008, 10, 0.25);
+    if (back && width === 0.5) {
+      // The extra cubit laps the end panel of the long wall.
+      box(plating, Math.sign(u) * 4.84, 5, 0.5, 0.045, 10, 1);
+      m.add(
+        p.gold,
+        new T.TorusGeometry(0.161, 0.027, 8, 16),
+        at(Math.sign(u) * 4.77, 9.8, 0.21),
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), PI / 2),
+      );
+    }
+    for (const s of [-1, 1]) {
+      const tenon = u + (s * width) / 4;
+      box(p.silver, tenon, 0.174, 0, width * 0.49, 0.348, 0.38);
+      box(p.silver, tenon, 0.33, 0, width * 0.497, 0.059, 0.42);
+      box(
+        p.gold,
+        u + s * (width * 0.5 - 0.026),
+        5.16,
+        0.132,
+        0.034,
+        9.64,
+        0.032,
+      );
     }
   }
-  m.box(p.hair, [-15, 5, 0], [0.16, 10, 10]);
-  m.box(p.red, [-15.12, 5.54, 0], [0.16, 9.4, 10.54]);
-  m.sheet(p.hide, 64, 24, [2, 1.5], (u, v) => [
-    -15.3 - (1 - v) * (0.15 + 0.075 * sin(83 * u - v)),
-    10.4 * v + (1 - v) * (1.43 + 0.1 * sin(36 * u)),
-    (u - 0.5) * 10.68,
+  const ringAxis = back
+    ? undefined
+    : new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), PI / 2);
+  for (const y of [1.75, 5, 8.25]) {
+    // One continuous center bar and two pairs of shorter bars.
+    const spans =
+      y === 5
+        ? [[-length / 2 + 0.33, length / 2 - 0.33]]
+        : [
+            [-length / 2 + 0.33, -0.025],
+            [0.025, length / 2 - 0.33],
+          ];
+    for (const [a, b] of spans) {
+      m.rod(p.gold, at(a, y, 0.248), at(b, y, 0.248), 0.081, 0.081, 12);
+      for (const [end, s] of [
+        [a, 1],
+        [b, -1],
+      ]) {
+        m.rod(
+          p.gold,
+          at(end, y, 0.248),
+          at(end + s * 0.09, y, 0.248),
+          0.102,
+          0.102,
+          12,
+        );
+      }
+    }
+    const count = back ? 4 : 10;
+    for (let i = 0; i < count; i++) {
+      const u = ((i + 0.5) / count - 0.5) * length;
+      m.add(
+        p.gold,
+        new T.TorusGeometry(0.112, 0.024, 6, 16),
+        at(u, y, 0.248),
+        ringAxis,
+      );
+      box(p.gold, u, y, 0.153, 0.112, 0.286, 0.072);
+    }
+  }
+  const group = m.finish(0);
+  group.userData.section = section;
+  return group;
+}
+
+function hanging(p: Palette, fabric: Finish, veil: boolean) {
+  const frame = new Model();
+  const posts = veil ? [-4.7, -1.65, 1.65, 4.7] : [-5, -2.5, 0, 2.5, 5];
+  const metal = veil ? p.silver : p.bronze;
+  for (const z of posts) {
+    upright(
+      frame,
+      { ...p, bronze: metal, darkBronze: metal },
+      0,
+      z,
+      9.72,
+      true,
+    );
+    for (const y of [0.54, 0.68, 9.35, 9.5]) {
+      frame.rod(p.gold, [0, y, z], [0, y + 0.065, z], 0.228, 0.228, 16);
+    }
+  }
+  frame.rod(p.gold, [-0.28, 9.78, -5], [-0.28, 9.78, 5], 0.036);
+  frame.sheet(fabric, 96, 2, [2, 0.075], (u, v) => [
+    -0.32 + 0.02 * sin(u * 88),
+    9.64 + v * 0.38,
+    10 * u - 5,
   ]);
-  // A nearly level roof, with slight sag between supports.
-  m.sheet(p.hide, 132, 48, [5, 2], (u, v) => [
-    30.6 * (u - 0.5),
-    10.4 +
+  const group = frame.finish(veil ? -30 : -10);
+  // Each half pivots at the outside jamb so it can gather for the visitor.
+  const center = veil ? 0 : 1.25;
+  for (const side of [-1, 1]) {
+    const cloth = new Model();
+    const width = 5 - side * center;
+    const fold = (u: number, v: number) =>
+      0.077 * sin(14 * width * u + 1.4 * v) +
+      0.044 * cos(9 * width * u - 2.6 * v) +
+      0.036 * sin(36 * u + v);
+    cloth.sheet(fabric, 128, 24, veil ? [1, 2] : [width / 5, 2], (u, v) => [
+      fold(u, v),
+      0.045 + 9.65 * v - 0.032 * sin(PI * u),
+      -side * u * (width + 0.008),
+    ]);
+    const count = Math.round(width * 3);
+    for (let j = 0; j < count; j++) {
+      const u = (j + 0.5) / count;
+      cloth.add(p.gold, new T.TorusGeometry(0.081, 0.016, 6, 12), [
+        0,
+        9.74,
+        -side * width * u,
+      ]);
+    }
+    for (let j = 0; j < 60; j++) {
+      const u = (j + 0.5) / 60;
+      cloth.rod(
+        p.cord,
+        [fold(u, 0), 0.05, -side * width * u],
+        [fold(u, 0), 0, -side * width * u],
+        0.012,
+        0.007,
+        5,
+      );
+    }
+    const half = cloth.finish(-0.35);
+    half.position.z = side * 5;
+    half.userData.curtainSide = side;
+    half.userData.gather = (veil ? 1.35 : 1) / width;
+    group.add(half);
+  }
+  return group;
+}
+
+function coverings(p: Palette, fabrics: Fabrics) {
+  const group = new T.Group();
+  group.position.x = -25;
+  const red = p.hide.clone();
+  red.color.setHex(0xe83a3a);
+  const layers = [fabrics.cherubim, fabrics.hair, red, p.hide];
+  for (const [layer, mat] of layers.entries()) {
+    const roof = new Model(),
+      north = new Model(),
+      south = new Model();
+    const h = 10.05 + layer * 0.14;
+    const w = 5.15 + layer * 0.1;
+    const l = 15.14 + layer * 0.1;
+    const drop = 0.04 + layer * 0.067;
+    const hemAt = (u: number) =>
+      [1.05, 0.06, 0.82, 1.39][layer] +
+      (layer > 1 ? 0.15 * cos(46 * u) + 0.085 * sin(130 * u) : 0);
+    const sag = (u: number, v: number) =>
       sin(PI * v) *
-        (-0.036 + 0.021 * cos(12 * PI * u) + 0.015 * sin(114 * u + 3 * v)),
-    10.68 * (v - 0.5),
-  ]);
-  m.box(p.red, [0, 10.22, 0], [30.46, 0.18, 10.52]);
-  m.box(p.hair, [0, 10.08, 0], [30.28, 0.12, 10.37]);
-  m.box(p.screen, [0, 9.96, 0], [30, 0.15, 10.29]);
-  for (let x = -15; x <= 15; x += 5)
-    m.rod(p.cord, [x, 10.43, -5.34], [x, 10.43, 5.34], 0.034);
-  return m.finish(-25);
+      (-0.094 + 0.015 * cos(12 * PI * u) + 0.023 * sin(114 * u + 3 * v));
+    roof.sheet(mat, 132, 40, layer === 0 ? [6, 2] : [5, 2], (u, v) => [
+      l * (2 * u - 1),
+      h + sag(u, v),
+      w * (2 * v - 1),
+    ]);
+    if (layer === 0 || layer === 1) {
+      // The veil lies beneath the linen join. The folded front of the
+      // goat-hair covering displaces its own join two cubits to the west.
+      const joint = layer === 0 ? -5 : -7;
+      const metal = layer === 0 ? p.gold : p.bronze;
+      for (let j = 0; j < 50; j++) {
+        // There are 50 clasps across the whole cloth, including its sides.
+        const half = layer === 0 ? 14 : 15;
+        const offset = half * ((j + 0.5) / 25 - 1);
+        const z = T.MathUtils.clamp(offset, -w, w);
+        const y =
+          h -
+          Math.max(0, Math.abs(offset) - w) +
+          sag((joint / l + 1) / 2, (z / w + 1) / 2);
+        const axis =
+          Math.abs(offset) > w
+            ? undefined
+            : new T.Quaternion().setFromAxisAngle(
+                new T.Vector3(1, 0, 0),
+                PI / 2,
+              );
+        const loops = Math.abs(offset) > w ? (z > 0 ? south : north) : roof;
+        loops.add(
+          metal,
+          new T.TorusGeometry(0.087, 0.017, 5, 10),
+          [joint, y, z],
+          axis,
+        );
+        for (const s of [-1, 1])
+          loops.add(
+            layer === 0 ? p.screen : p.hair,
+            new T.TorusGeometry(0.05, 0.014, 5, 10),
+            [joint + s * 0.113, y, z],
+            axis,
+          );
+      }
+      for (const start of [-13, -9, -5, -1, 3, 7, 11]) {
+        const x = start - (layer === 0 ? 0 : 2);
+        roof.sheet(mat, 1, 32, [1, 2], (u, v) => [
+          x + 0.034 * u,
+          h - 0.012 + sag((x / l + 1) / 2, v),
+          w * (2 * v - 1),
+        ]);
+      }
+    }
+    if (layer === 3) {
+      for (let x = -15; x <= 15; x += 5)
+        roof.rod(p.cord, [x, h + 0.04, -w], [x, h + 0.04, w], 0.034);
+    }
+    const lid = roof.finish(0);
+    lid.userData = { section: "roof", layer };
+    group.add(lid);
+    for (const side of [-1, 1]) {
+      const flank = side > 0 ? south : north;
+      const section = side > 0 ? "south" : "north";
+      flank.sheet(mat, 144, 18, [6, 2], (u, v) => {
+        const hem = hemAt(u);
+        const folds =
+          0.017 * sin(69 * u + 4 * v) +
+          0.017 * cos(125 * u - v) +
+          0.015 * sin(237 * u);
+        return [
+          l * (2 * u - 1) - (1 - v) * drop * Math.pow(1 - u, 8),
+          hem + (h - hem) * v,
+          side * (w + (1 - v) * drop + folds * sin(PI * v) * sin(PI * u)),
+        ];
+      });
+      if (layer === 3)
+        for (let x = -15; x <= 15; x += 5)
+          tie(flank, p, [x, h + 0.04, side * w], [x, 0.24, side * 8]);
+      const cloth = flank.finish(0);
+      cloth.userData = { section, layer };
+      group.add(cloth);
+    }
+    const back = new Model();
+    back.sheet(mat, 52, 24, [2, 2], (u, v) => [
+      -l - (1 - v) * (drop + 0.032 * sin(83 * u - v) * sin(PI * u)),
+      h * v +
+        (1 - v) *
+          T.MathUtils.lerp(
+            hemAt(0),
+            [0.05, 0.025, 0.74, 1.29][layer],
+            sin(PI * u),
+          ),
+      (w + (1 - v) * drop) * (2 * u - 1),
+    ]);
+    const rear = back.finish(0);
+    rear.userData = { section: "west", layer };
+    group.add(rear);
+  }
+  return group;
+}
+
+function sanctuary(p: Palette) {
+  const fabrics = sanctuaryFinishes();
+  const framework = new T.Group();
+  framework.position.x = -25;
+  for (const section of ["north", "south", "west"] as const)
+    framework.add(wall(section, p, fabrics.plating));
+  return {
+    "tent-screen": hanging(p, p.screen, false),
+    "inner-veil": hanging(p, fabrics.cherubim, true),
+    framework,
+    coverings: coverings(p, fabrics),
+  };
 }
 
 function altar(p: Palette) {
@@ -660,7 +898,14 @@ function basin(p: Palette) {
 }
 
 export function structures(): Record<
-  "east-gate" | "court" | "bronze-altar" | "bronze-basin" | "tent-screen",
+  | "east-gate"
+  | "court"
+  | "bronze-altar"
+  | "bronze-basin"
+  | "tent-screen"
+  | "inner-veil"
+  | "framework"
+  | "coverings",
   T.Group
 > {
   const p = finishes();
@@ -668,6 +913,6 @@ export function structures(): Record<
     ...enclosure(p),
     "bronze-altar": altar(p),
     "bronze-basin": basin(p),
-    "tent-screen": sanctuary(p),
+    ...sanctuary(p),
   };
 }

@@ -6,6 +6,77 @@ export const routes = {
 export type Lang = keyof typeof routes;
 const t = (en: string, pt: string, es: string) => ({ en, pt, es });
 export const ui = {
+  sanctuary: t("Sanctuary", "Santuário", "Santuario"),
+  courtyard: t("Courtyard", "Pátio", "Atrio"),
+  "holy-place": t("Holy Place", "Santo Lugar", "Lugar Santo"),
+  "most-holy-place": t(
+    "Most Holy Place",
+    "Santo dos Santos",
+    "Lugar Santísimo",
+  ),
+  study: t(
+    "Architectural study",
+    "Estudo da estrutura",
+    "Estudio de la estructura",
+  ),
+  plan: t("Floor plan", "Planta baixa", "Planta"),
+  longitudinal: t(
+    "Longitudinal section",
+    "Corte longitudinal",
+    "Corte longitudinal",
+  ),
+  transverse: t("Cross section", "Corte transversal", "Corte transversal"),
+  layers: t("Roof layers", "Camadas da cobertura", "Capas de la cubierta"),
+  studyLight: t("Study lighting", "Luz de estudo", "Luz de estudio"),
+  observer: t("Observer", "Observador", "Observador"),
+  enter: t(
+    "Enter the Holy Place",
+    "Entrar no Santo Lugar",
+    "Entrar al Lugar Santo",
+  ),
+  veilAccess: t(
+    "Only the high priest entered on the Day of Atonement. Leviticus 16",
+    "Somente o sumo sacerdote entrava no Dia da Expiação. Levítico 16",
+    "Solo el sumo sacerdote entraba el Día de la Expiación. Levítico 16",
+  ),
+  priests: t(
+    "Priests served here. Numbers 18:5-7",
+    "Os sacerdotes serviam aqui. Números 18:5-7",
+    "Aquí servían los sacerdotes. Números 18:5-7",
+  ),
+  beyond: t("Look beyond the veil", "Ver além do véu", "Ver detrás del velo"),
+  linen: t("Linen", "Linho", "Lino"),
+  goat: t("Goat hair", "Pelos de cabra", "Pelo de cabra"),
+  ram: t("Red ram skins", "Peles de carneiro", "Pieles de carnero"),
+  skins: t("Outer skins", "Peles externas", "Pieles exteriores"),
+  reconstructed: t(
+    "Reconstructed spans",
+    "Medidas estimadas",
+    "Medidas estimadas",
+  ),
+  tablets: t("Reveal tablets", "Ver tábuas", "Ver tablas"),
+  cover: t("Replace cover", "Recolocar tampa", "Volver a tapar"),
+  planNote: t(
+    "North is up. The entrance is on the right.",
+    "Norte acima. A entrada fica à direita.",
+    "El norte está arriba. La entrada está a la derecha.",
+  ),
+  longitudinalNote: t(
+    "View from the south. The veil separates the two rooms.",
+    "Vista do sul. O véu separa as duas salas.",
+    "Vista desde el sur. El velo separa las dos salas.",
+  ),
+  transverseNote: t(
+    "Looking west. The table is on the north side.",
+    "Vista para oeste. A mesa fica ao norte.",
+    "Vista hacia el oeste. La mesa está al norte.",
+  ),
+  layersNote: t(
+    "Select a material to remove or restore its layer.",
+    "Selecione um material para remover ou repor a camada.",
+    "Elige un material para quitar o reponer su capa.",
+  ),
+
   directions: t(
     "N NE E SE S SW W NW",
     "N NE L SE S SO O NO",
@@ -36,6 +107,7 @@ export const ui = {
   run: t("Walk faster", "Andar mais rápido", "Caminar más rápido"),
   flyUp: t("Descend / ascend", "Descer / subir", "Bajar / subir"),
   look: t("Look around", "Olhar ao redor", "Mirar alrededor"),
+  dragMove: t("Drag to move", "Arrastar para mover", "Arrastrar para moverse"),
   drag: t("Drag", "Arrastar", "Arrastrar"),
   wheel: t("Scroll", "Rolar", "Desplazar"),
   zoom: t("Zoom", "Zoom", "Zoom"),
@@ -48,9 +120,9 @@ export const ui = {
     "Marcadores de objetos",
   ),
   help: t(
-    "Click the ground to walk. Drag to look around. Select an object to study it or a tent to identify its camp.",
-    "Clique no chão para andar. Arraste para olhar ao redor. Selecione um objeto para estudá-lo ou uma tenda para identificar o acampamento.",
-    "Haz clic en el suelo para caminar. Arrastra para mirar alrededor. Selecciona un objeto para estudiarlo o una tienda para identificar el campamento.",
+    "Click the ground to walk. Drag to look around. Hold Ctrl or select Move, then pull down to go forward, push up to go back or drag sideways.",
+    "Clique no chão para andar. Arraste para olhar ao redor. Segure Ctrl ou selecione Mover. Arraste para baixo para avançar, para cima para recuar ou para os lados.",
+    "Haz clic en el suelo para caminar. Arrastra para mirar alrededor. Mantén Ctrl o selecciona Mover. Arrastra hacia abajo para avanzar, hacia arriba para retroceder o hacia los lados.",
   ),
   orientation: t("The courtyard", "O pátio", "El atrio"),
   rotate: t("Drag to rotate", "Arraste para girar", "Arrastra para girar"),
@@ -169,9 +241,156 @@ export const catalog = {
       "Una cortina colgaba de cinco columnas en la entrada. Capas de lino, pelo de cabra y pieles cubrían el santuario. En el interior, el velo separaba el Lugar Santo del Lugar Santísimo.",
     ),
     note: t(
-      "The roof profile and the identity of the outer skins remain uncertain. This visit covers the exterior.",
-      "O formato do teto e a origem das peles externas são incertos. Esta visita mostra o exterior.",
-      "La forma del techo y el origen de las pieles exteriores son inciertos. Esta visita muestra el exterior.",
+      "The roof profile and the identity of the outer skins remain uncertain. The entrance opens for observers.",
+      "O formato do teto e a origem das peles externas são incertos. A entrada se abre para a visita.",
+      "La forma del techo y el origen de las pieles exteriores son inciertos. La entrada se abre para la visita.",
+    ),
+  },
+  framework: {
+    name: t(
+      "Gold-covered frames",
+      "Armações revestidas de ouro",
+      "Armazones revestidos de oro",
+    ),
+    ref: "26:15-30",
+    size: [10, 1.5],
+    description: t(
+      "Each acacia frame stood on two silver bases. Bars passed through gold rings to hold the frames together. The measurements above are for one frame.",
+      "Cada armação de acácia ficava sobre duas bases de prata. Travessas passavam pelas argolas de ouro e uniam as armações. As medidas acima são de uma armação.",
+      "Cada armazón de acacia descansaba sobre dos bases de plata. Las barras pasaban por anillas de oro y unían los armazones. Las medidas corresponden a un armazón.",
+    ),
+    note: t(
+      "The thickness and the joints at the western corners are inferred.",
+      "Estimamos a espessura e os encaixes dos cantos a oeste.",
+      "Estimamos el grosor y las uniones de las esquinas del oeste.",
+    ),
+  },
+  coverings: {
+    name: t("Coverings", "Coberturas", "Cubiertas"),
+    ref: "26:1-14",
+    size: [],
+    description: t(
+      "Ten linen curtains with cherubim formed the inner layer. Eleven goat hair curtains lay above them, followed by red ram skins and a final covering of skins. Each linen panel measured 28 × 4 cubits (≈ 12.6 × 1.8 m). Each goat hair panel measured 30 × 4 cubits (≈ 13.5 × 1.8 m).",
+      "Dez cortinas de linho com querubins formavam a camada interna. Sobre elas ficavam onze cortinas de pelos de cabra, peles de carneiro tingidas de vermelho e uma última cobertura de peles. Cada cortina de linho media 28 × 4 côvados (≈ 12,6 × 1,8 m). Cada cortina de pelos de cabra media 30 × 4 côvados (≈ 13,5 × 1,8 m).",
+      "Diez cortinas de lino con querubines formaban la capa interior. Encima había once cortinas de pelo de cabra, pieles de carnero teñidas de rojo y una última cubierta de pieles. Cada cortina de lino medía 28 × 4 codos (≈ 12,6 × 1,8 m). Cada cortina de pelo de cabra medía 30 × 4 codos (≈ 13,5 × 1,8 m).",
+    ),
+    note: t(
+      "The roof slope and the animal used for the outer skins remain uncertain.",
+      "A inclinação do teto e a origem das peles externas são incertas.",
+      "La inclinación del techo y el origen de las pieles exteriores son inciertos.",
+    ),
+  },
+  lampstand: {
+    name: t("Golden lampstand", "Candelabro de ouro", "Candelabro de oro"),
+    ref: "25:31-40 · 30:7-8 · 40:24-25",
+    size: [],
+    description: t(
+      "On the south side, three branches on either side of a central shaft supported seven lamps in all. The goldwork included cups shaped like almond blossoms. Aaron tended the lamps in the morning and lit them at twilight.",
+      "Ao sul, três braços de cada lado da haste central formavam um conjunto de sete lâmpadas. Havia cálices de ouro em forma de flor de amendoeira. Arão cuidava das lâmpadas pela manhã e as acendia ao anoitecer.",
+      "Al sur, tres brazos a cada lado del eje central sostenían con él siete lámparas. Había copas de oro en forma de flor de almendro. Aarón cuidaba las lámparas por la mañana y las encendía al anochecer.",
+    ),
+    note: t(
+      "The text gives the weight of the gold, leaving the height and curvature open. The lamps stay lit during this visit.",
+      "O texto informa o peso do ouro. Estimamos a altura e a curvatura. As lâmpadas ficam acesas durante a visita.",
+      "El texto da el peso del oro. Estimamos la altura y la curvatura. Las lámparas permanecen encendidas durante la visita.",
+    ),
+  },
+  "bread-table": {
+    name: t(
+      "Table of the Presence",
+      "Mesa dos pães da proposição",
+      "Mesa de los panes de la proposición",
+    ),
+    ref: "25:23-30 · 40:22-23",
+    size: [2, 1, 1.5],
+    description: t(
+      "The table stood north of the lampstand. It was made of acacia wood covered in gold. Four rings held carrying poles. Gold dishes, bowls and vessels belonged to the table.",
+      "A mesa ficava ao norte, em frente ao candelabro. Era de madeira de acácia revestida de ouro. Quatro argolas sustentavam os varais. Os pratos, as tigelas e os demais utensílios eram de ouro.",
+      "La mesa estaba al norte, frente al candelabro. Era de madera de acacia recubierta de oro. Cuatro anillas sostenían las varas. Los platos, las tazas y los demás utensilios eran de oro.",
+    ),
+    note: t(
+      "We chose the leg profiles and the shapes and placement of the vessels.",
+      "Escolhemos o formato das pernas e a forma e a posição dos utensílios.",
+      "Elegimos el perfil de las patas, la forma de los utensilios y su ubicación.",
+    ),
+  },
+  "bread-of-the-presence": {
+    name: t(
+      "Bread of the Presence",
+      "Pães da proposição",
+      "Pan de la proposición",
+    ),
+    ref: "25:30",
+    size: [],
+    description: t(
+      "Leviticus 24:5-9 describes twelve loaves in two groups of six with pure frankincense. Fresh bread was set out each Sabbath. Aaron and his sons ate the bread in a holy place.",
+      "Levítico 24:5-9 descreve doze pães em dois grupos de seis, com incenso puro. A cada sábado, os pães eram renovados. Arão e seus filhos comiam os pães em lugar santo.",
+      "Levítico 24:5-9 describe doce panes en dos grupos de seis con incienso puro. Cada sábado se renovaban los panes. Aarón y sus hijos los comían en un lugar santo.",
+    ),
+    note: t(
+      "The shape of each loaf and the height of each stack are illustrative.",
+      "O formato dos pães e a altura das pilhas são ilustrativos.",
+      "La forma de los panes y la altura de las pilas son ilustrativas.",
+    ),
+  },
+  "incense-altar": {
+    name: t("Altar of incense", "Altar de incenso", "Altar del incienso"),
+    ref: "30:1-10 · 40:26-27",
+    size: [1, 1, 2],
+    description: t(
+      "Before the veil stood a square acacia altar overlaid with gold. Aaron burned fragrant incense here morning and evening. Burnt offerings belonged at the bronze altar outside.",
+      "Diante do véu ficava um altar quadrado de acácia revestido de ouro. Arão queimava incenso aromático aqui de manhã e à tarde. Os holocaustos eram oferecidos no altar de bronze do pátio.",
+      "Delante del velo había un altar cuadrado de acacia recubierto de oro. Aarón quemaba incienso aromático aquí por la mañana y al atardecer. Los holocaustos se ofrecían en el altar de bronce del atrio.",
+    ),
+    note: t(
+      "The exact distance from the veil and the form of the horns are estimates.",
+      "Estimamos a distância até o véu e o formato dos chifres.",
+      "Estimamos la distancia al velo y la forma de los cuernos.",
+    ),
+  },
+  "inner-veil": {
+    name: t("Inner veil", "Véu interior", "Velo interior"),
+    ref: "26:31-35 · 40:21",
+    size: [],
+    description: t(
+      "Four gold-covered pillars on silver bases supported a veil woven with cherubim. It screened the ark. Leviticus 16 describes how the high priest entered on the Day of Atonement.",
+      "Quatro colunas revestidas de ouro sobre bases de prata sustentavam o véu tecido com querubins. Ele ocultava a arca. Levítico 16 descreve a entrada do sumo sacerdote no Dia da Expiação.",
+      "Cuatro columnas recubiertas de oro sobre bases de plata sostenían el velo tejido con querubines. Ocultaba el arca. Levítico 16 describe la entrada del sumo sacerdote en el Día de la Expiación.",
+    ),
+    note: t(
+      "We part the veil for observers. The pattern and opening mechanism are illustrative.",
+      "Abrimos o véu para a visita. O desenho e a forma de abrir são ilustrativos.",
+      "Abrimos el velo para la visita. El diseño y la forma de abrirlo son ilustrativos.",
+    ),
+  },
+  "ark-of-the-covenant": {
+    name: t("Ark of the Covenant", "Arca da Aliança", "Arca del pacto"),
+    ref: "25:10-16 · 40:20-21",
+    size: [2.5, 1.5, 1.5],
+    description: t(
+      "Moses placed the tablets inside this acacia chest, plated with gold inside and out. Its carrying poles remained in four gold rings. The ark stood behind the veil.",
+      "Moisés colocou as tábuas nesta arca de acácia, revestida de ouro por dentro e por fora. Os varais permaneciam nas quatro argolas de ouro. A arca ficava atrás do véu.",
+      "Moisés puso las tablas en esta arca de acacia, recubierta de oro por dentro y por fuera. Las varas permanecían en las cuatro anillas de oro. El arca estaba detrás del velo.",
+    ),
+    note: t(
+      "The dimensions describe the chest. The cutaway shows the installation in Exodus 40. The shape of the tablets is inferred.",
+      "As medidas são da arca. O corte mostra a instalação de Êxodo 40. Estimamos o formato das tábuas.",
+      "Las medidas corresponden al arca. El corte muestra la instalación de Éxodo 40. Estimamos la forma de las tablas.",
+    ),
+  },
+  "atonement-cover": {
+    name: t("Atonement cover", "Propiciatório", "Propiciatorio"),
+    ref: "25:17-22",
+    size: [2.5, 1.5],
+    description: t(
+      "Two golden cherubim faced each other and looked down toward the cover, spreading their wings above it. God told Moses that he would meet him there.",
+      "Dois querubins de ouro olhavam um para o outro, com o rosto voltado para o propiciatório e as asas estendidas sobre ele. Deus disse a Moisés que ali se encontraria com ele.",
+      "Dos querubines de oro se miraban, con los rostros hacia el propiciatorio y las alas extendidas sobre él. Dios dijo a Moisés que allí se encontraría con él.",
+    ),
+    note: t(
+      "The kneeling figures, faces and feather details are artistic choices. Exodus specifies the direction of their gaze and wings.",
+      "A postura ajoelhada, os rostos e as penas são escolhas artísticas. Êxodo indica a direção do olhar e das asas.",
+      "La postura arrodillada, los rostros y las plumas son decisiones artísticas. Éxodo indica la dirección de la mirada y las alas.",
     ),
   },
 };
