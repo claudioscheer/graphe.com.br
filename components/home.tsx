@@ -1,3 +1,4 @@
+import { MODELS_URL } from "@/lib/links";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Layout from "./layout";
@@ -217,6 +218,20 @@ export default function Home() {
             aria-label="O Graphe Play em uso no celular"
           />
         </figure>
+      </section>
+
+      <section className="border-line-strong mt-20 flex flex-wrap items-center justify-between gap-6 border-t pt-12">
+        <div>
+          <h2 className="section-title">Modelos bíblicos</h2>
+          <p className="lede mt-4 max-w-2xl">
+            Explore em 3D o Tabernáculo de Moisés e veja como os sacerdotes
+            realizavam as cerimônias.
+          </p>
+        </div>
+        <Link href={MODELS_URL} className="btn btn-primary">
+          Ver modelos
+          <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
       </section>
 
       <section className="border-line-strong mt-20 border-t pt-12">

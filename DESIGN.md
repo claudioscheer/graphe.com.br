@@ -187,7 +187,10 @@ Regras:
 - Altura de conteúdo: `56px` a `72px`, com `14px` de padding vertical.
 - Wordmark "Graphe" em Fraunces 600 25.6px; subtítulo "Vivendo as Escrituras"
   em meta 9px, escondido no mobile.
-- Links: Blog, Play, Sobre. Ativo: borda inferior de 1px `--brass`.
+- Links: Blog, Play, Modelos, Sobre. Abaixo de 410px, os links ficam em uma
+  segunda linha. A página `/modelos` reúne os modelos bíblicos e dá acesso
+  ao Tabernáculo em `/pt/tabernaculo/`.
+  Ativo: borda inferior de 1px `--brass`.
 - Ação de download contextual: em `/play`, o botão diz "Baixar o app" e aponta
   para a Google Play; nas outras páginas, diz "Baixar" e aponta para `/#baixar`
   (downloads do desktop). O CTA do herói do Play também aponta para a Google

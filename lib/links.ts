@@ -4,3 +4,6 @@ export const PLAY_STORE_URL =
 export const PLAY_GITHUB_URL = "https://github.com/claudioscheer/graphe-play";
 
 export const PLAY_TELEGRAM_URL = "https://t.me/graphebiblesoftware";
+
+export const MODELS_URL = "/modelos";
+export const TABERNACLE_URL = "/pt/tabernaculo/";

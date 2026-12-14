@@ -90,7 +90,23 @@ The location button now shows the room name. Open it to turn on **Study lighting
 
 The local server caches content-hashed assets for a year and revalidates HTML. Configure equivalent cache headers on hosts that support them. Deploy the contents of `dist/` at the domain root with directory indexes enabled. No parent installation, React, Next.js or server runtime is needed.
 
-For the combined Graphe deployment, the Pages workflow builds the parent site separately and then runs `npm run integrate` here once against its fresh export. This checks for collisions before copying the localized pages and their shared assets. No redirect service is needed.
+Pushes to `main` trigger GitHub Pages unless all changes are Markdown or under `docs/`. You can also start the workflow manually in Actions.
+
+The workflow caches the website and Tabernacle separately. A website edit reuses the last matching viewer build. A viewer edit reuses the matching website export. A missing or expired cache triggers a fresh build of that part. The website key also includes the year for the footer.
+
+Each fresh viewer build runs `node checks.mjs`. Every deployment combines both exports and runs `node pages.test.mjs` before uploading the complete site. A failed check blocks publication.
+
+To check the combined site locally, start at the repository root with dependencies installed in both directories.
+
+```sh
+npm run build
+cd tabernacle
+npm run build
+npm run integrate
+npm run test:deploy
+```
+
+Run integration only once per fresh Graphe export. It refuses to overwrite existing paths. Run the full browser suite locally before pushing changes to the viewer.
 
 ## Verify
 

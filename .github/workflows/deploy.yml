@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -24,51 +27,78 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Key each export by tracked paths and contents, even across skipped pushes.
+      - name: Identify build inputs
+        id: inputs
+        run: |
+          site=$(git ls-files --stage -z -- . ':!tabernacle' ':!docs' ':!*.md' | git hash-object --stdin)
+          viewer=$(git ls-files --stage -z -- tabernacle ':!*.md' | git hash-object --stdin)
+          echo "site=site-v1-$(date -u +%Y)-$site" >> "$GITHUB_OUTPUT"
+          echo "viewer=tabernacle-v1-$viewer" >> "$GITHUB_OUTPUT"
+
+      - name: Restore standalone website export
+        id: site
+        uses: actions/cache/restore@v4
+        with:
+          path: out
+          key: ${{ steps.inputs.outputs.site }}
+
+      # Integration and the final file checks import the compiled text module.
+      - name: Restore tested Tabernacle build
+        id: viewer
+        uses: actions/cache@v4
+        with:
+          path: |
+            tabernacle/dist
+            tabernacle/.emit/text.js
+          key: ${{ steps.inputs.outputs.viewer }}
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          # npm cache is keyed on package-lock.json only; restored on every
-          # run and only replaced when dependency versions change.
           cache: "npm"
           cache-dependency-path: |
             package-lock.json
             tabernacle/package-lock.json
 
       - name: Restore Next.js cache
-        id: nextjs-cache
-        uses: actions/cache/restore@v4
+        if: steps.site.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
         with:
-          path: |
-            .next/cache
-          # Exact key = dependency versions only. Content-only deploys keep
-          # hitting this cache. A new package-lock (or next config) is a miss.
+          path: .next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json', 'next.config.mjs') }}
           restore-keys: |
             ${{ runner.os }}-nextjs-
 
-      - name: Install dependencies
-        run: npm ci --prefer-offline
+      - name: Build website
+        if: steps.site.outputs.cache-hit != 'true'
+        run: |
+          npm ci --prefer-offline
+          npm run build
 
-      - name: Build with Next.js
-        run: npm run build
-
-      # actions/cache does not overwrite an existing exact key. Only save when
-      # this version of the deps has no cache yet (first build or lockfile change).
-      - name: Save Next.js cache
-        if: steps.nextjs-cache.outputs.cache-hit != 'true'
+      # Save before integration so old viewer files never enter the website cache.
+      - name: Cache website export
+        if: steps.site.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: |
-            .next/cache
-          key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json', 'next.config.mjs') }}
+          path: out
+          key: ${{ steps.inputs.outputs.site }}
 
-      - name: Compile the standalone courtyard
+      - name: Build and test Tabernacle
+        if: steps.viewer.outputs.cache-hit != 'true'
         working-directory: tabernacle
         run: |
           npm ci --prefer-offline
           npm run build
-          npm run integrate
+          node checks.mjs
+
+      # Pages replaces the entire site. Always include and verify both exports.
+      - name: Assemble and verify Pages artifact
+        working-directory: tabernacle
+        run: |
+          node integrate.mjs
+          node pages.test.mjs
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

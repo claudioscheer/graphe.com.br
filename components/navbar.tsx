@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
-import { PLAY_STORE_URL } from "@/lib/links";
+import { PLAY_STORE_URL, MODELS_URL } from "@/lib/links";
 
 const links = [
   { href: "/blog", label: "Blog" },
   { href: "/play", label: "Play" },
+  { href: MODELS_URL, label: "Modelos" },
   { href: "/sobre", label: "Sobre" },
 ];
 
@@ -18,8 +19,8 @@ export default function Navbar() {
 
   return (
     <header className="border-line bg-paper sticky top-0 z-40 border-b">
-      <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-5 px-6 py-3.5 lg:px-10">
-        <Link href="/" className="flex min-w-0 flex-col">
+      <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-4 py-3.5 max-[410px]:flex-col max-[410px]:gap-3 sm:px-6 lg:px-10">
+        <Link href="/" className="flex shrink-0 flex-col">
           <span className="text-ink font-serif text-[1.6rem] leading-none font-semibold tracking-[-0.02em]">
             Graphe
           </span>
@@ -29,7 +30,7 @@ export default function Navbar() {
         </Link>
 
         <nav
-          className="flex items-center gap-5 sm:gap-7"
+          className="flex items-center gap-3.5 max-[410px]:w-full max-[410px]:justify-between sm:gap-5 md:gap-7"
           aria-label="Principal"
         >
           {links.map(link => {

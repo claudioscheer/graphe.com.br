@@ -8,6 +8,7 @@
     "dev": "npm run build && node serve.mjs",
     "start": "node serve.mjs",
     "test": "npm run build && node test.mjs",
+    "test:deploy": "node checks.mjs && node pages.test.mjs",
     "integrate": "node integrate.mjs",
     "benchmark": "npm run build && node benchmark.mjs",
     "preview": "npm run build && node preview.mjs"
