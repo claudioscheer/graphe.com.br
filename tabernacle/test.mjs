@@ -1,3 +1,4 @@
+import "./access.test.mjs";
 import "./camera.test.mjs";
 import { campLayout, sideOf, sides, names } from "./.emit/camps.js";
 import { meters } from "./.emit/text.js";
@@ -296,6 +297,7 @@ try {
         ),
       );
     else assert.equal(await p.locator(".measure").count(), 0);
+    await p.mouse.move(440, 300);
     await p.mouse.wheel(0, -120);
     await click("close");
   }
@@ -462,9 +464,88 @@ try {
   }
   await p.keyboard.press("Escape");
   console.log("Interior, ark, section picking, lighting and coverings passed");
+  const readNotice = async () => p.locator("#notice").innerText();
+  const pickRole = async (role, occasion) => {
+    await p.keyboard.press("r");
+    await click("as-" + role, "#popup");
+    if (occasion) await p.locator("#occasion").selectOption(occasion);
+    await p.keyboard.press("Escape");
+  };
+  const roleURL = () => new URL(p.url()).searchParams;
+  await pickRole("priest");
+  assert.equal(roleURL().get("role"), "priest");
+  assert.equal(roleURL().get("place"), null);
+  assert((await readNotice()).includes("exterior"));
+  await click("places");
+  await click("holy-place", "#popup");
+  assert((await readNotice()).includes("30:17"));
+  await click("go-basin");
+  await click("act-wash");
+  await click("holy-place", "#notice");
+  assert.equal(roleURL().get("place"), "holy-place");
+  await click("places");
+  await click("most-holy-place", "#popup");
+  await click("night");
+  assert.equal(roleURL().get("place"), "holy-place");
+  assert((await readNotice()).includes("16:2"));
+  await pickRole("high-priest", "atonement");
+  assert((await readNotice()).includes("16:4"));
+  await click("go-basin");
+  await click("act-bathe");
+  await click("act-dress");
+  await click("go-entrance");
+  await click("act-incense");
+  await click("holy-place", "#notice");
+  await click("most-holy-place", "#notice");
+  assert.equal(roleURL().get("place"), "most-holy-place");
+  await click("language");
+  await click("pt");
+  assert.equal(roleURL().get("role"), "high-priest");
+  assert((await readNotice()).includes("incenso"));
+  await p.reload();
+  await p.waitForSelector("#roles button");
+  assert.equal(
+    roleURL().get("place"),
+    null,
+    "A URL cannot restore completed preparation",
+  );
+  await p.goto(
+    base +
+      routes.en +
+      "?place=most-holy-place&object=ark-of-the-covenant&role=israelite",
+  );
+  await p.waitForSelector("aside h2");
+  assert.equal(
+    await p.locator("aside h2").innerText(),
+    catalog["ark-of-the-covenant"].name.en,
+  );
+  await click("close");
+  assert.equal(roleURL().get("place"), null);
+  assert.equal(roleURL().get("role"), "israelite");
+  await click("as-observer", "#notice");
+  await visit("plan");
+  await pickRole("levite", "wrapping");
+  await p.keyboard.press("Escape");
+  assert((await readNotice()).includes("4:15"));
+  await click("scene-loads");
+  await click("go-load");
+  await click("act-accept");
+  assert((await readNotice()).includes("Assignment accepted"));
+  await click("language");
+  await click("es");
+  await pickRole("observer", "ordinary");
+  console.log(
+    "Role selector, relocation, washing, atonement, handoff, study and safe links passed",
+  );
   await p.setViewportSize({ width: 390, height: 824 });
   await button(p, "language").tap();
   await checkLanguageMenu();
+  await p.keyboard.press("Escape");
+  await button(p, "roles").tap();
+  await button(p, "as-levite", "#popup").tap();
+  await p.locator("#family").selectOption("merari");
+  assert.equal(roleURL().get("family"), "merari");
+  await button(p, "as-observer", "#popup").tap();
   await p.keyboard.press("Escape");
   await button(p, "places").tap();
   await button(p, "holy-place", "#popup").tap();

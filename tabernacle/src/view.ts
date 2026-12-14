@@ -1,3 +1,4 @@
+import { loads } from "./loads.js";
 import { furniture, flicker } from "./furniture.js";
 import { ark } from "./ark.js";
 import { Study } from "./study.js";
@@ -133,6 +134,7 @@ export class View {
   private sky = new T.HemisphereLight();
   readonly landscape = desert(this.scene);
   private fire = embers(this.scene);
+  private showLoad = loads(this.scene);
   private ray = new T.Raycaster();
   private floor = new T.Plane(new V(0, 1, 0), 0);
   private skyColor = new T.Color();
@@ -421,11 +423,13 @@ export class View {
       this.bright,
       this.movement.observer,
       this.camera.position,
+      this.movement.access,
     );
     if (this.place !== "courtyard") {
       this.sky.intensity = this.bright ? 1.35 : 0.2 + 0.31 * day;
       this.scene.environmentIntensity = this.bright ? 0.67 : 0.12 + 0.1 * day;
     }
+    this.showLoad(this.movement.access);
     this.fire(this.elapsed);
     this.landscape.update(day, this.elapsed);
     this.renderer.render(this.scene, this.camera);

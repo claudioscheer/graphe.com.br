@@ -29,13 +29,31 @@ Choose First person to stand at the gate. Walk through the opening with W, then 
 | Move with the mouse               | Hold Ctrl and drag, or toggle Move. Pull down to go forward.     |
 | Change distance or field of view  | Scroll or pinch.                                                 |
 | Cycle camera or toggle flight     | C or F. Use Q and E to descend and ascend.                       |
+| Choose a role or occasion         | R or the role button below the title.                            |
 | Open object list, inspect, close  | M, Space, Escape.                                                |
 | Rotate an isolated model          | Drag or use arrow keys. Use the zoom buttons, + or − for detail. |
 | Hide controls or show performance | H or P. Tap to restore hidden controls.                          |
 
 On foot, pull down to go forward, push up to step back, and drag sideways to sidestep. In aerial view, Ctrl-drag pans the landscape at the same altitude. The four-arrow **Move** button keeps this mode on until you select it again. You can still click the ground to walk or click an object to inspect it.
 
-The day and night buttons work during inspection. Language changes retain the camera and selected object. Day or night persists when storage is available. Measurements show cubits and approximate meters using 0.45 m per cubit. The reconstruction notes follow the [site plan](../docs/tabernacle/ARCHITECTURE.md) and [object catalog](../docs/tabernacle/OBJECTS.md). The camera and the illustrative visitor share one exploration mode. Historical role permissions, ceremonies, the full camp and narration belong to later milestones.
+The day and night buttons work during inspection. Language changes retain the camera and selected object. Day or night persists when storage is available. Measurements show cubits and approximate meters using 0.45 m per cubit. The reconstruction notes follow the [site plan](../docs/tabernacle/ARCHITECTURE.md) and [object catalog](../docs/tabernacle/OBJECTS.md). Choose a role to try the access rules below. Full ceremonies, the full camp and narration belong to later milestones.
+
+## Choose a role
+
+Press **R** or select **Observer** below the title. Choose a person and an occasion. The panel shows which areas are open, which require preparation and which are restricted. Select **Continue** to close it. The instruction at the bottom gives the next action and a passage to read. You can walk to the indicated location or use the shortcut.
+
+| Try this role                                                                              | What to do                                                                                               |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| [Observer](http://127.0.0.1:4173/en/tabernacle/)                                           | Explore both rooms freely. Switch to a participant to perform an action.                                 |
+| [Israelite](http://127.0.0.1:4173/en/tabernacle/?role=israelite)                           | Bring the offering to the tent entrance and hand off the service to a priest.                            |
+| [Levite](http://127.0.0.1:4173/en/tabernacle/?role=levite&family=kohath&occasion=wrapping) | Wait while the priests cover the objects. Choose **Assigning the loads** to see the duty of each family. |
+| [Priest](http://127.0.0.1:4173/en/tabernacle/?role=priest)                                 | Wash hands and feet at the basin, enter the Holy Place and approach the veil.                            |
+| [High priest](http://127.0.0.1:4173/en/tabernacle/?role=high-priest&occasion=atonement)    | Try the Day of Atonement. Bathe, put on linen and begin the incense entry at the tent.                   |
+| [Moses](http://127.0.0.1:4173/en/tabernacle/?role=moses&occasion=meeting)                  | Compare the meeting, placement of the ark and the moment the cloud fills the tent.                       |
+
+The nine occasions model access at selected moments. Buttons represent preparation and handoffs. The tent remains assembled during the lessons. The full ceremony, bathing, wrapping and transport sequences are outside this stage. See [the role rules and examples](../docs/tabernacle/ROLES.md).
+
+Changing roles, families or occasions starts a new assignment. **Start over** repeats the current assignment. Shared links retain the role, family and occasion. Each new visit starts with fresh preparation. Object inspection and architectural views let you study any room without moving your character there. Flight leaves the character on the ground and suspends participation.
 
 ## Visit the sanctuary
 

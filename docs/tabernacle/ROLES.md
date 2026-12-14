@@ -4,6 +4,16 @@ We check the person, place, task and moment together. For example, Aaron can ent
 
 The visitor can always switch to Observer. We distinguish what the camera can reveal, where the character can walk and what that person can do there.
 
+## Try the routes
+
+Press **R** or use the role button below the title in the [standalone application](../../tabernacle/README.md#choose-a-role). The panel shows access for the current assignment. When a route closes, the prompt identifies a passage and offers another action. The exact boundaries around the altar and basin, handoff locations, clothing colors and transport bundles are reconstruction choices.
+
+[![Aaron in the courtyard with the role selector open](roles/menu.jpg)](roles/menu.jpg)
+
+Choose **Levite** and **Assigning the loads** to compare the [Kohathite covered load](roles/kohath.jpg), [Gershonite textiles](roles/gershon.jpg) and [Merarite frame and bars](roles/merari.jpg). The bundles illustrate a single assignment for each family.
+
+The current build uses one participant at a time. Each occasion represents a particular interval. Changing the occasion recomputes access immediately. The model stays assembled while the visitor compares routes. The annual lesson skips from the linen preparation to the incense entry. The basin is a navigation point for the preparation lesson. Leviticus 16:4 specifies bathing in water without naming that basin. The preparation buttons record completion within the lesson. Full ceremonial sequences and movements of additional participants remain future work.
+
 ## Ordinary service while the camp is stationary
 
 | Perspective                    | Courtyard and bronze altar                                                                      | Holy Place, outside the veil                           | Most Holy Place, behind the veil     |

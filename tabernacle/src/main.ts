@@ -1,4 +1,15 @@
 import {
+  roles,
+  families,
+  occasions,
+  readChoice,
+  writeChoice,
+  type Choice,
+} from "./access.js";
+import { words, roleName } from "./role-text.js";
+import { btn, icon } from "./buttons.js";
+import { rolePanel, roleNotice } from "./role-panel.js";
+import {
   names,
   sides,
   sideOf,
@@ -7,10 +18,11 @@ import {
   type CampId,
 } from "./camps.js";
 import {
-  createElement,
   Sun,
   Moon,
   DoorOpen,
+  LockKeyhole,
+  Users,
   Globe,
   ChevronDown,
   Move,
@@ -66,13 +78,6 @@ const canvas = $<HTMLCanvasElement>("canvas"),
 const languages = { pt: "Português", en: "English", es: "Español" };
 const modes = ["fly", "first", "third"] as const;
 const icons = { fly: Bird, first: Eye, third: PersonStanding };
-const icon = (data: IconNode) =>
-  createElement(data, {
-    "aria-hidden": "true",
-    width: 20,
-    height: 20,
-    "stroke-width": 1.65,
-  }).outerHTML;
 const locale = () =>
   location.pathname.startsWith("/pt/")
     ? "pt"
@@ -87,7 +92,7 @@ let lang: Lang = locale(),
   popup = "",
   hidden = false;
 let activeCamp: CampId = "judah";
-let translatingCamp = false;
+let translatingPanel = "";
 let hover: Id | CampId | undefined,
   focusBefore: HTMLElement | null = null;
 const marks = {} as Record<Id, HTMLButtonElement>;
@@ -97,28 +102,9 @@ function path(id?: Id) {
   const params = new URLSearchParams();
   if (destination !== "courtyard") params.set("place", destination);
   if (id) params.set("object", id);
+  if (view) writeChoice(params, view.movement.access.choice);
   return routes[lang] + (params.size ? "?" + params : "");
 }
-const btn = (
-  action: string,
-  label: string,
-  image: IconNode | undefined,
-  caption = "",
-  active?: boolean,
-) =>
-  '<button data-action="' +
-  action +
-  '" aria-label="' +
-  label +
-  '" title="' +
-  label +
-  '" ' +
-  (image && !caption ? 'class="icon-only" ' : "") +
-  (active === undefined ? "" : 'aria-pressed="' + active + '"') +
-  ">" +
-  (image ? icon(image) : "") +
-  caption +
-  "</button>";
 const pieces = (list: string[]) =>
   '<div class="group">' + list.join("") + "</div>";
 function header() {
@@ -154,6 +140,44 @@ function header() {
 }
 const layerLabels = ["linen", "goat", "ram", "skins"] as const;
 const dimensions = $("#dimensions");
+const w = (key: keyof typeof words) => words[key][lang];
+function applyChoice(choice: Choice, stay = false) {
+  if (!view) return;
+  const m = view.movement;
+  m.choose(choice);
+  renderedPlace = "";
+  destination = view.place;
+  history.replaceState(null, "", path(view.selected));
+  draw();
+  if (stay) {
+    pop.innerHTML = rolePanel(m, lang);
+    pop
+      .querySelector<HTMLButtonElement>('[aria-pressed="true"]')
+      ?.focus({ preventScroll: true });
+  } else canvas.focus();
+}
+pop.addEventListener("change", event => {
+  const control = event.target;
+  if (!view || !(control instanceof HTMLSelectElement)) return;
+  const choice = view.movement.access.choice;
+  const occasion = occasions.find(key => key === control.value);
+  const family = families.find(key => key === control.value);
+  applyChoice(
+    {
+      ...choice,
+      occasion: occasion ?? choice.occasion,
+      family: family ?? choice.family,
+    },
+    true,
+  );
+  pop
+    .querySelector("select#" + control.id)
+    ?.scrollIntoView({ block: "nearest" });
+  pop
+    .querySelector<HTMLSelectElement>("select#" + control.id)
+    ?.focus({ preventScroll: true });
+});
+
 let renderedPlace = "";
 function locationInfo() {
   if (!view || view.selected) return;
@@ -168,9 +192,36 @@ function locationInfo() {
   const approaching =
     place === "courtyard" && x >= -10 && x < -4 && Math.abs(z) < 5 && y < 9;
   const veil = place === "holy-place" && x < -25;
-  const key = [lang, place, approaching, veil].join();
+  const m = view.movement,
+    a = m.access;
+  const visitor = a.choice.role === "observer";
+  const key = [
+    lang,
+    place,
+    approaching,
+    veil,
+    m.mode,
+    m.denial,
+    m.relocated,
+    a.task,
+    a.canAct(m.feet),
+    a.accepted,
+  ].join();
   if (key === renderedPlace) return;
   renderedPlace = key;
+  const title = roleName(a, lang);
+  $("#roles").innerHTML = btn(
+    "roles",
+    w("roles"),
+    Users,
+    "<span>" +
+      title +
+      (!visitor || a.choice.occasion !== "ordinary"
+        ? "<small>" + w(a.choice.occasion) + "</small>"
+        : "") +
+      "</span>" +
+      icon(ChevronDown),
+  );
   const caption = t(place === "courtyard" ? "sanctuary" : place);
   $("#places").innerHTML = btn(
     "places",
@@ -179,7 +230,8 @@ function locationInfo() {
     caption + icon(ChevronDown),
   );
   const notice = $("#notice");
-  notice.hidden = place === "courtyard" && !approaching;
+  notice.hidden = visitor && place === "courtyard" && !approaching;
+  notice.classList.toggle("participant", !visitor && !view.section);
   dimensions.hidden = !view.section || view.section === "layers";
   if (view.section === "layers") {
     notice.innerHTML =
@@ -213,6 +265,8 @@ function locationInfo() {
       .join("");
     view.study.positionRulers(dimensions);
     notice.textContent = t(`${view.section}Note`) + " · " + t("reconstructed");
+  } else if (!visitor) {
+    notice.innerHTML = roleNotice(m, lang);
   } else if (approaching)
     notice.innerHTML = btn("holy-place", t("enter"), DoorOpen, t("enter"));
   else if (!notice.hidden) {
@@ -232,7 +286,12 @@ function placeMenu() {
     btn(
       place,
       t(place),
-      view?.place === place ? Check : undefined,
+      view?.place === place
+        ? Check
+        : (place === "holy-place" || place === "most-holy-place") &&
+            view?.movement.access.denied(place)
+          ? LockKeyhole
+          : undefined,
       t(place),
       view?.place === place,
     );
@@ -258,8 +317,8 @@ function placeMenu() {
 }
 function visit(place: Place) {
   if (!view) return;
-  destination = place;
   view.visit(place);
+  destination = view.place;
   inspect();
   canvas.focus();
 }
@@ -281,6 +340,13 @@ function overlay() {
     const reveal = t(view.lidOpen ? "cover" : "tablets");
     panel.innerHTML =
       '<div class="rail">' +
+      (view.movement.access.choice.role !== "observer"
+        ? "<span>" +
+          roleName(view.movement.access, lang) +
+          " · " +
+          w("inspect") +
+          "</span>"
+        : "") +
       btn("close", t("close"), X) +
       "</div><h2>" +
       item.name[lang] +
@@ -508,7 +574,10 @@ function menu(key = "") {
   pop.className = popup;
   const trigger = $('[data-action="' + popup + '"]');
   trigger.setAttribute("aria-expanded", "true");
-  if (popup === "places") {
+  if (popup === "roles" && view) {
+    pop.innerHTML = rolePanel(view.movement, lang);
+    pop.scrollTop = 0;
+  } else if (popup === "places") {
     pop.innerHTML = placeMenu();
     pop.scrollTop = 0;
   } else if (popup === "camps") {
@@ -556,6 +625,7 @@ function menu(key = "") {
               ["fly", "F"],
               ["flyUp", "Q E"],
               ["objects", "M"],
+              ["roleKey", "R"],
               ["hide", "H"],
               ["stats", "P"],
             ] as [Label, string][]
@@ -592,18 +662,27 @@ function inspect(id?: Id, historyChange = true) {
       : canvas;
   focus?.focus();
 }
+let initializedRole = false;
 function restore() {
   lang = locale();
   const params = new URLSearchParams(location.search);
+  if (view && !initializedRole) {
+    initializedRole = true;
+    const choice = readChoice(params);
+    if (choice.role !== "observer" || choice.occasion !== "ordinary")
+      view.movement.choose(choice);
+  }
   const id = params.get("object");
   const target = params.get("place") ?? "courtyard";
   const next = isPlace(target) ? target : "courtyard";
   if (next !== destination) {
-    destination = next;
     view?.visit(next);
+    destination = view?.place ?? next;
   }
   const valid = ids.find(item => item === id);
   inspect(valid, false);
+  if (view && location.search !== new URL(path(valid), location.origin).search)
+    history.replaceState(null, "", path(valid));
   if (!view) {
     draw();
     return;
@@ -624,6 +703,40 @@ function toggleHide() {
 }
 function dispatch(action: string) {
   const origin = popup;
+  if (view) {
+    const m = view.movement;
+    const role = roles.find(r => "as-" + r === action);
+    const occasion = occasions.find(s => "scene-" + s === action);
+    if (role || occasion || action === "restart") {
+      const choice = m.access.choice;
+      if (role === choice.role) return;
+      return applyChoice(
+        {
+          ...choice,
+          role: role ?? choice.role,
+          occasion: occasion ?? choice.occasion,
+        },
+        origin === "roles",
+      );
+    }
+    if (!view.selected && !view.section) {
+      const { task, station } = m.access;
+      if (
+        action === "resume" ||
+        (task && action === "act-" + task) ||
+        (station && action === "go-" + station)
+      ) {
+        menu();
+        if (action === "resume") m.switch(m.lastWalk);
+        else if (task && action === "act-" + task) m.act(task);
+        else if (station) m.station(station);
+        renderedPlace = "";
+        draw();
+        canvas.focus();
+        return;
+      }
+    }
+  }
   if (isCamp(action)) return select(action);
   menu();
   if (action === "dismiss") {
@@ -636,11 +749,15 @@ function dispatch(action: string) {
   if (
     action === "language" ||
     action === "places" ||
+    action === "roles" ||
     action === "controls" ||
     action === "objects" ||
     action === "camps"
   ) {
-    translatingCamp = action === "language" && origin === "camps";
+    translatingPanel =
+      action === "language" && (origin === "camps" || origin === "roles")
+        ? origin
+        : "";
     if (origin !== action) menu(action);
     return;
   }
@@ -650,9 +767,9 @@ function dispatch(action: string) {
     url.pathname = routes[lang];
     history.pushState(null, "", url);
     draw();
-    if (translatingCamp && view && !view.selected) menu("camps");
+    if (translatingPanel && view && !view.selected) menu(translatingPanel);
     else $("[data-action=language]").focus();
-    translatingCamp = false;
+    translatingPanel = "";
     return;
   }
   if (!view) return;
@@ -774,8 +891,22 @@ window.addEventListener("keydown", e => {
     else if (view?.section) dispatch("return");
     return;
   }
+  if (
+    view &&
+    !view.selected &&
+    e.code === "KeyR" &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.repeat &&
+    !(e.target instanceof HTMLSelectElement)
+  ) {
+    if (hidden) toggleHide();
+    dispatch("roles");
+    return;
+  }
   if (popup && e.key === "Tab") {
-    const choices = pop.querySelectorAll("button");
+    const choices = pop.querySelectorAll<HTMLElement>("button,select");
     const first = choices[0],
       last = choices[choices.length - 1];
     if (e.shiftKey && document.activeElement === first) {

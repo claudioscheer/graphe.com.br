@@ -1,3 +1,4 @@
+import type { Access } from "./access.js";
 import * as T from "three/webgpu";
 import { flicker } from "./furniture.js";
 import type { Id } from "./text.js";
@@ -63,6 +64,7 @@ export function sanctuaryLighting(
     bright: boolean,
     observer: T.Vector3,
     camera: T.Vector3,
+    access: Access,
   ) => {
     drift(time);
     flicker(objects.lampstand, time);
@@ -75,7 +77,11 @@ export function sanctuaryLighting(
         1 -
         T.MathUtils.smoothstep(Math.abs(point.x - fabric.position.x), 1.4, 4.3);
       const open =
-        Math.abs(observer.z) < 5 && observer.y < 9
+        !access.denied(
+          id === "tent-screen" ? "holy-place" : "most-holy-place",
+        ) &&
+        Math.abs(observer.z) < 5 &&
+        observer.y < 9
           ? Math.max(aperture(observer), aperture(camera))
           : 0;
       for (const half of fabric.children) {

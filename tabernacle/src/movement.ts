@@ -1,3 +1,15 @@
+import { wardrobe } from "./wardrobe.js";
+import {
+  Access,
+  loadBoundary,
+  loadPosition,
+  stations,
+  type Action,
+  type Reason,
+  type Restriction,
+  type Choice,
+  type Station,
+} from "./access.js";
 import { roomAt, type Room } from "./rooms.js";
 import { Motion } from "./motion.js";
 import * as T from "three/webgpu";
@@ -60,11 +72,11 @@ const blocked = (p: T.Vector3) => barriers.some(b => b.containsPoint(p));
 const ray = new T.Ray();
 const hit = v();
 
-function clearance(start: T.Vector3, end: T.Vector3) {
+function clearance(start: T.Vector3, end: T.Vector3, boxes = barriers) {
   let length = start.distanceTo(end);
   ray.origin.copy(start);
   ray.direction.subVectors(end, start).normalize();
-  for (const box of barriers) {
+  for (const box of boxes) {
     if (ray.intersectBox(box, hit)) {
       length = Math.min(length, hit.distanceTo(start));
     }
@@ -73,16 +85,18 @@ function clearance(start: T.Vector3, end: T.Vector3) {
 }
 
 // A small visibility graph routes taps through the gate and around the altar.
-const corners = barriers
-  .flatMap(({ min, max }) =>
-    [min.x - 0.2, max.x + 0.2].flatMap(x =>
-      [min.z - 0.2, max.z + 0.2].map(z => v(x, 0, z)),
-    ),
-  )
-  .filter(p => !blocked(p));
+function corners(boxes: T.Box3[]) {
+  return boxes
+    .flatMap(({ min, max }) =>
+      [min.x - 0.2, max.x + 0.2].flatMap(x =>
+        [min.z - 0.2, max.z + 0.2].map(z => v(x, 0, z)),
+      ),
+    )
+    .filter(p => !boxes.some(box => box.containsPoint(p)));
+}
 
-function route(from: T.Vector3, to: T.Vector3) {
-  const nodes = [from, to, ...portals, ...corners];
+function route(from: T.Vector3, to: T.Vector3, boxes: T.Box3[]) {
+  const nodes = [from, to, ...portals, ...corners(boxes)];
   const cost = nodes.map(() => Infinity);
   const previous: number[] = [];
   const pending = new Set(nodes.keys());
@@ -103,7 +117,7 @@ function route(from: T.Vector3, to: T.Vector3) {
       const a = nodes[nearest],
         b = nodes[next];
       const d = a.distanceTo(b);
-      if (cost[next] > cost[nearest] + d && clearance(a, b) >= d) {
+      if (cost[next] > cost[nearest] + d && clearance(a, b, boxes) >= d) {
         cost[next] = cost[nearest] + d;
         previous[next] = nearest;
       }
@@ -114,6 +128,75 @@ function route(from: T.Vector3, to: T.Vector3) {
 
 export class Movement {
   readonly keys = new Set<string>();
+  access = new Access();
+  denial?: Reason;
+  relocated = false;
+  private limits: Restriction[] = [];
+  private obstacles = barriers;
+  get feet() {
+    return this.person.body.position;
+  }
+  private restriction(p: T.Vector3) {
+    return this.limits.find(limit => limit.box.containsPoint(p))?.reason;
+  }
+  private refreshAccess() {
+    this.limits = this.access.restrictions();
+    this.obstacles = [...barriers, ...this.limits.map(limit => limit.box)];
+    if (this.access.hasLoad) this.obstacles.push(loadBoundary);
+    this.person.dress(this.access.outfit);
+    this.denial = undefined;
+    this.relocated = false;
+  }
+  choose(choice: Choice) {
+    this.stop();
+    this.access = new Access(choice);
+    this.refreshAccess();
+    const reason = this.restriction(this.feet);
+    if (
+      reason ||
+      (this.access.hasLoad && loadBoundary.containsPoint(this.feet))
+    ) {
+      this.station(reason ? "entrance" : "load");
+      this.relocated = true;
+      this.denial = reason;
+    } else if (this.mode === "fly" && choice.role !== "observer") {
+      this.switch("third");
+    }
+    this.update(0);
+  }
+  station(station: Station) {
+    const point = stations[station];
+    const reason = this.restriction(point);
+    if (reason) {
+      this.denial = reason;
+      return;
+    }
+    this.stop();
+    this.denial = undefined;
+    this.relocated = false;
+    this.mode = this.lastWalk = "first";
+    this.feet.copy(point);
+    const angle =
+      station === "load"
+        ? Math.atan2(point.x - loadPosition.x, point.z - loadPosition.z)
+        : Math.PI / 2;
+    this.heading.set(
+      station === "basin" ? -0.56 : station === "load" ? -0.4 : 0.03,
+      angle,
+      0,
+    );
+    this.person.body.rotation.y = this.heading.y;
+    this.lens = this.eyeLens = 64;
+    this.boom = 9;
+    this.update(0);
+  }
+  act(action: Action) {
+    if (this.mode === "fly" || !this.access.perform(action, this.feet))
+      return false;
+    this.stop();
+    this.refreshAccess();
+    return true;
+  }
   mode: Mode = "fly";
   lastWalk: WalkMode = "first";
   private readonly camera: T.PerspectiveCamera;
@@ -145,6 +228,10 @@ export class Movement {
     return roomAt(this.observer);
   }
   visit(room: Room) {
+    this.stop();
+    this.relocated = false;
+    this.denial = room === "courtyard" ? undefined : this.access.denied(room);
+    if (this.denial) return;
     if (room === "courtyard") {
       this.reset();
       return;
@@ -166,6 +253,8 @@ export class Movement {
 
   reset() {
     this.stop();
+    this.denial = undefined;
+    this.relocated = false;
     this.person.body.position.set(60, 0, 0);
     this.heading.set(-0.065, Math.PI / 2, 0);
     this.person.body.rotation.y = this.heading.y;
@@ -245,10 +334,14 @@ export class Movement {
 
   walkTo(point: T.Vector3) {
     const target = v(clamp(point.x, -71, 71), 0, clamp(point.z, -44, 44));
-    if (blocked(target)) return;
+    this.path = [];
+    this.denial = this.restriction(target);
+    if (this.denial || this.obstacles.some(box => box.containsPoint(target)))
+      return;
+    this.relocated = false;
     this.motion.clear();
     this.travel.set(0, 0);
-    this.path = route(this.person.body.position, target);
+    this.path = route(this.person.body.position, target, this.obstacles);
   }
 
   private forward(yaw: number) {
@@ -269,7 +362,16 @@ export class Movement {
         } else {
           this.trial.clamp(walkMin, walkMax);
         }
-        if (!blocked(this.trial)) p.copy(this.trial);
+        const reason = this.restriction(this.trial);
+        if (reason) {
+          this.denial = reason;
+          continue;
+        }
+        if (
+          !blocked(this.trial) &&
+          !(this.access.hasLoad && loadBoundary.containsPoint(this.trial))
+        )
+          p.copy(this.trial);
       }
     }
   }
@@ -307,6 +409,10 @@ export class Movement {
     const oldX = body.position.x,
       oldZ = body.position.z;
 
+    if (this.travel.lengthSq() || front || right || rise) {
+      this.denial = undefined;
+      this.relocated = false;
+    }
     if (this.travel.lengthSq()) {
       // Pull down to move forward. In flight, pan the ground with the
       // pointer, scaling the distance with height. Never change altitude.
@@ -361,6 +467,7 @@ export class Movement {
         const open = clearance(
           eye,
           this.trial.copy(eye).addScaledVector(back, 2.4),
+          this.obstacles,
         );
         const distance = Math.min(2.25 * overview, Math.max(0, open - 0.15));
         const chamber = this.room === "holy-place";
@@ -380,6 +487,7 @@ export class Movement {
         const limit = clearance(
           pivot,
           this.trial.copy(pivot).addScaledVector(back, this.boom),
+          this.obstacles,
         );
         // Retract continuously to eye level near a wall. A hard switch
         // between the two camera positions used to jump several cubits.
@@ -662,7 +770,7 @@ function traveler() {
     bake(arm);
     bake(foot);
   }
-  bake(torso);
+  const tunic = bake(torso);
   const robe = bake(skirt);
   // Only the lower folds stretch over the stride. Lock the waistband in place.
   const stridePose = robe.geometry.attributes.position.clone();
@@ -672,10 +780,12 @@ function traveler() {
   }
   robe.geometry.morphAttributes.position = [stridePose];
   robe.updateMorphTargets();
+  const dress = wardrobe(torso, tunic, robe);
   let phase = 0,
     amplitude = 0;
   return {
     body,
+    dress,
     animate(distance: number, dt: number) {
       phase = (phase + (distance * Math.PI) / 1.32) % (Math.PI * 2);
       amplitude = T.MathUtils.damp(amplitude, distance > 0 ? 1 : 0, 14, dt);

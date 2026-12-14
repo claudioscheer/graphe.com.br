@@ -28,6 +28,7 @@ export const ui = {
   transverse: t("Cross section", "Corte transversal", "Corte transversal"),
   layers: t("Roof layers", "Camadas da cobertura", "Capas de la cubierta"),
   studyLight: t("Study lighting", "Luz de estudo", "Luz de estudio"),
+  roleKey: t("Roles", "Papéis", "Roles"),
   observer: t("Observer", "Observador", "Observador"),
   enter: t(
     "Enter the Holy Place",

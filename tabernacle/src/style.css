@@ -957,3 +957,237 @@ canvas.move {
     justify-content: space-between;
   }
 }
+
+#roles {
+  position: fixed;
+  left: var(--pad);
+  top: max(96px, calc(72px + env(safe-area-inset-top)));
+}
+#roles button {
+  padding: 8px 16px;
+  line-height: 1.2;
+  text-align: left;
+}
+#roles small {
+  display: block;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 440;
+  margin-top: 3px;
+}
+#roles svg:last-child {
+  width: 15px;
+}
+.inspect #roles,
+.error #roles {
+  display: none;
+}
+aside .rail:first-child span {
+  font-size: 14px;
+  color: #865420;
+  margin-right: auto;
+}
+#popup.roles {
+  width: min(390px, 100vw - 24px);
+  left: var(--pad);
+  top: max(92px, calc(66px + env(safe-area-inset-top)));
+  bottom: auto;
+  max-height: calc(100dvh - 112px);
+  padding: 12px 20px;
+}
+#popup.roles .roster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 12px 0 16px;
+}
+#popup.roles .roster button {
+  border: 1px solid #d1c3ab;
+  font-size: 15px;
+  border-radius: 10px;
+  white-space: normal;
+  padding: 4px 8px;
+  min-height: 44px;
+}
+#popup.roles .roster button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--gold);
+  border-color: var(--ink);
+}
+#popup.roles label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  font-size: 14px;
+  margin: 8px 0;
+}
+#popup.roles select {
+  min-width: 0;
+  border: 1px solid #c3b69e;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 520;
+  padding: 6px 8px;
+  min-height: 44px;
+  max-width: 70%;
+}
+.rights {
+  border-block: 1px solid var(--rule);
+  margin: 14px 0;
+  padding: 9px 0;
+}
+.rule,
+.rule span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rule {
+  justify-content: space-between;
+  font-size: 14px;
+  padding: 4px 0;
+}
+.rule span {
+  font-weight: 530;
+  text-align: right;
+  color: #734d1f;
+}
+.rule svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+#popup.roles p {
+  margin: 10px 0;
+  line-height: 1.4;
+  font-size: 15px;
+}
+#popup.roles strong {
+  color: #825522;
+  font-weight: 530;
+  white-space: nowrap;
+}
+#popup.roles small {
+  display: block;
+  color: #665943;
+  font-size: 13px;
+  line-height: 1.4;
+}
+#popup.roles .rail:last-child {
+  margin: 14px 0 0;
+  border: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#popup.roles button[data-action="restart"] {
+  font-size: 14px;
+  padding: 0 8px;
+}
+#popup.roles .rail:last-child button:last-child {
+  background: var(--ink);
+  color: var(--ivory);
+  margin-left: auto;
+}
+#notice.participant {
+  max-width: min(580px, 100vw - 40px);
+  padding: 12px 20px;
+}
+.explanation strong {
+  white-space: nowrap;
+}
+.routes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+.routes button {
+  padding: 6px 15px;
+  min-height: 40px;
+  font-size: 14px;
+  background: #ffffff18;
+  white-space: normal;
+}
+.routes button:first-child {
+  background: var(--gold);
+  color: var(--ink);
+}
+.routes button:hover {
+  box-shadow: inset 0 0 0 2px var(--ivory);
+}
+.routes svg {
+  flex-shrink: 0;
+  width: 16px;
+}
+@media (max-width: 950px) {
+  #roles {
+    top: 84px;
+  }
+  #roles button {
+    font-size: 14px;
+    padding: 7px 12px;
+  }
+}
+@media (max-width: 760px) {
+  #roles {
+    top: 66px;
+  }
+  #places {
+    left: auto;
+    right: var(--pad);
+    transform: none;
+  }
+  #places button,
+  #roles button {
+    min-height: 44px;
+    font-size: 13px;
+    gap: 6px;
+    padding-inline: 10px;
+    white-space: normal;
+    max-width: calc(50vw - 15px);
+  }
+  #roles small {
+    font-size: 11px;
+  }
+  #popup.roles {
+    top: 66px;
+    max-height: calc(100dvh - 78px);
+    padding: 10px 14px;
+  }
+  #notice.participant {
+    font-size: 12px;
+    padding: 10px 14px;
+  }
+  .routes button {
+    font-size: 13px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 500px) {
+  #roles svg:first-child,
+  #places svg:first-child {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  body:not(.section) #notice.participant {
+    max-width: min(540px, 100vw - 202px);
+  }
+}
+@media (max-width: 500px) and (pointer: coarse) {
+  body:not(.section) #notice.participant {
+    max-width: calc(100vw - 162px);
+  }
+  #touch {
+    left: 6px;
+  }
+  #notice.participant .routes button {
+    width: 100%;
+    padding: 4px 7px;
+  }
+}
