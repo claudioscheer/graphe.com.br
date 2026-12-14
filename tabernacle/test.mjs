@@ -1,3 +1,4 @@
+import "./ceremonies.test.mjs";
 import "./access.test.mjs";
 import "./camera.test.mjs";
 import { campLayout, sideOf, sides, names } from "./.emit/camps.js";
@@ -537,7 +538,64 @@ try {
   console.log(
     "Role selector, relocation, washing, atonement, handoff, study and safe links passed",
   );
+  await p.goto(base + routes.en + "?role=israelite");
+  await click("ceremonies");
+  await p.locator("#lesson").selectOption("atonement");
+  await click("transcript");
+  assert.equal(await p.locator("#reading li").count(), 14);
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("Escape");
+  await click("ceremonies");
+  await click("watch");
+  await click("playback");
+  await click("next-step");
+  await p.waitForURL(/step=bull/);
+  await click("night");
+  await click("language");
+  await click("pt");
+  await p
+    .locator(".service-info")
+    .getByText("Dia da Expiação", { exact: true })
+    .waitFor({ state: "visible" });
+  assert.equal(roleURL().get("step"), "bull");
+  await click("read-lesson");
+  assert.equal(await p.locator("#reading li").count(), 14);
+  assert.equal(await p.locator("#reading li[aria-current]").count(), 1);
+  await p.keyboard.press("Escape");
+  await click("previous-step");
+  await p.waitForURL(/step=prepare/);
+  await click("leave");
+  assert.equal(roleURL().get("role"), "israelite");
+  assert(!roleURL().has("ceremony"));
+  await p.goto(base + routes.es + "?ceremony=atonement&step=household");
+  await p.waitForSelector(".service-card");
+  assert((await p.locator(".byline").innerText()).includes("16:14"));
+  await click("restart-lesson");
+  await p.waitForURL(/step=prepare/);
+  await click("leave");
   await p.setViewportSize({ width: 390, height: 824 });
+  await button(p, "ceremonies").tap();
+  await p.locator("#lesson").selectOption("burnt");
+  await p.locator("#assignment").selectOption("israelite");
+  await button(p, "participate").tap();
+  await p.keyboard.press("ArrowRight");
+  assert.equal(roleURL().get("step"), "present");
+  await button(p, "do-step").tap();
+  await p
+    .locator('[data-action="do-step"][title="Presentar el novillo"]')
+    .waitFor();
+  await p.keyboard.press("Space");
+  await button(p, "next-step").tap();
+  await p.waitForURL(/step=hand/);
+  await button(p, "leave").tap();
+  await p.goBack();
+  await p.waitForSelector(".service-card");
+  assert.equal(roleURL().get("step"), "hand");
+  await p.goForward();
+  await p.waitForSelector("#ceremonies button");
+  console.log(
+    "Ceremonies, pause, study, step links, role isolation and guided participation passed",
+  );
   await button(p, "language").tap();
   await checkLanguageMenu();
   await p.keyboard.press("Escape");

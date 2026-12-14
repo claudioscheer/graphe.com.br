@@ -65,6 +65,7 @@ export function sanctuaryLighting(
     observer: T.Vector3,
     camera: T.Vector3,
     access: Access,
+    closed = false,
   ) => {
     drift(time);
     flicker(objects.lampstand, time);
@@ -77,6 +78,7 @@ export function sanctuaryLighting(
         1 -
         T.MathUtils.smoothstep(Math.abs(point.x - fabric.position.x), 1.4, 4.3);
       const open =
+        !closed &&
         !access.denied(
           id === "tent-screen" ? "holy-place" : "most-holy-place",
         ) &&

@@ -267,6 +267,10 @@ export class Movement {
     this.update(0);
   }
 
+  suspend() {
+    this.stop();
+    this.person.body.visible = false;
+  }
   stop() {
     this.keys.clear();
     this.motion.clear();
@@ -522,7 +526,7 @@ const walkMin = v(-71, 0, -44),
 const xAxis = v(1, 0, 0);
 
 // A linen-clad visitor. The wrap, sandals and woven belt are illustrative.
-function traveler() {
+export function traveler() {
   const body = new T.Group();
   body.name = "Visitor";
   const torso = new T.Group();
@@ -786,7 +790,13 @@ function traveler() {
   return {
     body,
     dress,
-    animate(distance: number, dt: number) {
+    animate(
+      distance: number,
+      dt: number,
+      reach = 0,
+      spread = 0,
+      otherReach = reach,
+    ) {
       phase = (phase + (distance * Math.PI) / 1.32) % (Math.PI * 2);
       amplitude = T.MathUtils.damp(amplitude, distance > 0 ? 1 : 0, 14, dt);
       torso.position.y = amplitude * 0.04 * Math.sin(phase) ** 2;
@@ -799,7 +809,8 @@ function traveler() {
         foot.position.z = 0.51 * stride;
         foot.position.y = 0.185 * rise;
         foot.rotation.x = -0.2 * rise;
-        arm.rotation.x = 0.305 * stride;
+        arm.rotation.x = 0.305 * stride + (side < 0 ? reach : otherReach);
+        arm.rotation.z = side * (0.122 + spread);
       }
     },
   };

@@ -2,6 +2,16 @@
 
 Each lesson follows one occasion. At every step, show who acts, where the action takes place, what changes and which passage describes it. A visitor following the worshipper should see exactly when the priest takes over.
 
+## In the browser
+
+[Open the player](../../tabernacle/README.md#follow-a-ceremony) from the courtyard or either room. The [lesson menu](ceremonies/menu.jpg) offers thirteen lessons and 78 steps in English, Portuguese and Spanish. Start with the burnt offering to see the handoff from the worshipper to the priests. In the Day of Atonement lesson, compare [the two goats](ceremonies/lots.jpg) with [Aaron’s service inside the veil](ceremonies/aaron-mobile.jpg).
+
+[![A priest and lamb beside the bronze altar during the morning lesson](ceremonies/lamb.jpg)](ceremonies/lamb.jpg)
+
+The player cuts between locations. On a participant’s turn, movement follows a short path to a mark. The figures, gestures, vessels, staging and elapsed time are illustrative. The captions describe actions that the scenes condense or leave off camera, including slaughter, bathing and the handling of portions. The tent remains assembled throughout. Variant offerings are explained in the notes. Departure and arrival below describe future work.
+
+The [sequence tests](../../tabernacle/ceremonies.test.mjs) cover assignments, replay, captions and the distinct entries behind the veil. The [browser checks](../../tabernacle/test.mjs) exercise playback, the transcript, switching languages, touch input, shared links and returning to exploration. Biblical and historical review remain separate from these checks.
+
 ## Playback and participation
 
 In Watch, the visitor follows narrated scenes. In Participate, the visitor chooses an available [role](ROLES.md), walks to the indicated location and confirms an assigned action. Show other participants completing their parts. Keep the experience unscored. Depict animals, vessels, incense, smoke and fire. Explain the sacrifice plainly, with a discreet cut during graphic moments. The visitor can follow the text without playing the animation.

@@ -60,6 +60,7 @@ import {
   type Id,
 } from "./text.js";
 import { rooms, sections, studyPlace, isPlace, type Place } from "./rooms.js";
+import { Player } from "./ceremonies/player.js";
 import type { View } from "./view.js";
 
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) =>
@@ -97,11 +98,19 @@ let hover: Id | CampId | undefined,
   focusBefore: HTMLElement | null = null;
 const marks = {} as Record<Id, HTMLButtonElement>;
 const t = (key: Label) => ui[key][lang];
+const player = new Player();
+let priorNight = false;
 let destination: Place = "courtyard";
 function path(id?: Id) {
   const params = new URLSearchParams();
   if (destination !== "courtyard") params.set("place", destination);
   if (id) params.set("object", id);
+  if (player.run) {
+    params.set("ceremony", player.run.lesson.id);
+    params.set("step", player.run.step.id);
+    if (player.run.participant)
+      params.set("participant", player.run.participant);
+  }
   if (view) writeChoice(params, view.movement.access.choice);
   return routes[lang] + (params.size ? "?" + params : "");
 }
@@ -120,6 +129,7 @@ function header() {
   );
   $("#ref").textContent = "Graphe   /   " + t("ex") + " 25–40";
   canvas.setAttribute("aria-label", t("orientation") + ". " + t("help"));
+  $("#ceremonies").innerHTML = view ? player.trigger(lang) : "";
   tools.innerHTML =
     (view
       ? pieces([
@@ -159,6 +169,13 @@ function applyChoice(choice: Choice, stay = false) {
 pop.addEventListener("change", event => {
   const control = event.target;
   if (!view || !(control instanceof HTMLSelectElement)) return;
+  if (control.id === "assignment") return;
+  if (control.id === "lesson") {
+    player.choose(control.value);
+    pop.innerHTML = player.menu(lang);
+    $("#lesson").focus();
+    return;
+  }
   const choice = view.movement.access.choice;
   const occasion = occasions.find(key => key === control.value);
   const family = families.find(key => key === control.value);
@@ -180,7 +197,7 @@ pop.addEventListener("change", event => {
 
 let renderedPlace = "";
 function locationInfo() {
-  if (!view || view.selected) return;
+  if (!view || view.selected || player.run) return;
   const place = view.place;
   // Keep a link to the current room after walking across a threshold.
   // Back and Forward should still follow explicit menu selections.
@@ -574,7 +591,10 @@ function menu(key = "") {
   pop.className = popup;
   const trigger = $('[data-action="' + popup + '"]');
   trigger.setAttribute("aria-expanded", "true");
-  if (popup === "roles" && view) {
+  if (popup === "ceremonies") {
+    pop.innerHTML = player.menu(lang);
+    pop.scrollTop = 0;
+  } else if (popup === "roles" && view) {
     pop.innerHTML = rolePanel(view.movement, lang);
     pop.scrollTop = 0;
   } else if (popup === "places") {
@@ -662,6 +682,27 @@ function inspect(id?: Id, historyChange = true) {
       : canvas;
   focus?.focus();
 }
+function beginLesson(participant?: string, index = 0, push = true) {
+  if (!view) return;
+  if (!player.run) priorNight = view.night;
+  view.night = player.lesson.id === "evening";
+  view.play(player.start(participant, index));
+  pointers.clear();
+  hideTip();
+  draw();
+  player.update(lang, 0, 0);
+  if (push) history.pushState(null, "", path());
+  else history.replaceState(null, "", path());
+  canvas.focus();
+}
+function endLesson() {
+  if (!view || !player.run) return;
+  player.close();
+  view.play();
+  view.night = priorNight;
+  renderedPlace = "";
+  pointers.clear();
+}
 let initializedRole = false;
 function restore() {
   lang = locale();
@@ -679,6 +720,26 @@ function restore() {
     view?.visit(next);
     destination = view?.place ?? next;
   }
+  const ceremony = params.get("ceremony");
+  if (view && ceremony && !view.section) {
+    player.choose(ceremony);
+    if (player.lesson.id === ceremony) {
+      inspect(undefined, false);
+      const index = Math.max(
+        0,
+        player.lesson.steps.findIndex(s => s.id === params.get("step")),
+      );
+      const who = params.get("participant") ?? undefined;
+      if (
+        player.run?.lesson === player.lesson &&
+        player.run.index === index &&
+        player.run.participant === who
+      )
+        return;
+      return beginLesson(who, index, false);
+    }
+  }
+  endLesson();
   const valid = ids.find(item => item === id);
   inspect(valid, false);
   if (view && location.search !== new URL(path(valid), location.origin).search)
@@ -703,6 +764,34 @@ function toggleHide() {
 }
 function dispatch(action: string) {
   const origin = popup;
+  if (
+    action === "watch" ||
+    action === "participate" ||
+    action === "transcript"
+  ) {
+    const who =
+      action === "participate"
+        ? $<HTMLSelectElement>("#assignment").value
+        : undefined;
+    menu();
+    beginLesson(who);
+    if (action === "transcript") player.command("read-lesson");
+    return;
+  }
+  if (
+    player.run &&
+    !["language", "dismiss", "full", "day", "night"].includes(action) &&
+    !Object.hasOwn(languages, action)
+  ) {
+    menu();
+    if (action === "leave") {
+      endLesson();
+      history.pushState(null, "", path());
+      draw();
+    } else player.command(action);
+    if ($("#reading").hidden) canvas.focus();
+    return;
+  }
   if (view) {
     const m = view.movement;
     const role = roles.find(r => "as-" + r === action);
@@ -747,6 +836,7 @@ function dispatch(action: string) {
   }
   if (action === "retry") return location.reload();
   if (
+    action === "ceremonies" ||
     action === "language" ||
     action === "places" ||
     action === "roles" ||
@@ -755,7 +845,8 @@ function dispatch(action: string) {
     action === "camps"
   ) {
     translatingPanel =
-      action === "language" && (origin === "camps" || origin === "roles")
+      action === "language" &&
+      (origin === "ceremonies" || origin === "camps" || origin === "roles")
         ? origin
         : "";
     if (origin !== action) menu(action);
@@ -824,7 +915,8 @@ function dispatch(action: string) {
   if (action === "day" || action === "night") {
     view.night = action === "night";
     try {
-      localStorage.setItem("graphe.tabernacle.night", String(view.night));
+      if (!player.run)
+        localStorage.setItem("graphe.tabernacle.night", String(view.night));
     } catch {}
     header();
     canvas.focus();
@@ -886,6 +978,8 @@ window.addEventListener("blur", () => {
 window.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     if (popup) dispatch("dismiss");
+    else if (player.run)
+      dispatch($("#reading").hidden ? "leave" : "close-reading");
     else if (hidden) toggleHide();
     else if (view?.selected) inspect();
     else if (view?.section) dispatch("return");
@@ -894,6 +988,7 @@ window.addEventListener("keydown", e => {
   if (
     view &&
     !view.selected &&
+    !player.run &&
     e.code === "KeyR" &&
     !e.ctrlKey &&
     !e.metaKey &&
@@ -921,6 +1016,28 @@ window.addEventListener("keydown", e => {
   }
   if (!view || popup || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.code === "Space" && e.target instanceof HTMLButtonElement) return;
+  if (player.run) {
+    if (!$("#reading").hidden) return;
+    if (["KeyW", "KeyS", "ArrowUp", "ArrowDown"].includes(e.code)) {
+      e.preventDefault();
+      view.movement.keys.add(e.code);
+    }
+    const action =
+      e.code === "Space"
+        ? player.run.waiting
+          ? "do-step"
+          : "playback"
+        : e.code === "ArrowLeft"
+          ? "previous-step"
+          : e.code === "ArrowRight"
+            ? "next-step"
+            : "";
+    if (action) {
+      e.preventDefault();
+      if (!e.repeat) dispatch(action);
+    }
+    return;
+  }
   if (e.code === "KeyH" && !e.repeat) toggleHide();
   if (e.code === "KeyP" && !e.repeat) metrics.hidden = !metrics.hidden;
   hideTipIfMoving(e.code);
@@ -1018,7 +1135,8 @@ function startPointer(e: PointerEvent) {
   hideTip();
   canvas.setPointerCapture(e.pointerId);
   // Lock the operation for this gesture, even if Ctrl is released first.
-  const travel = !view.selected && !view.section && (moveByDrag || e.ctrlKey);
+  const travel =
+    !player.run && !view.selected && !view.section && (moveByDrag || e.ctrlKey);
   const pinch = pointers.size > 0;
   if (pinch) for (const pointer of pointers.values()) pointer.dragging = true;
   pointers.set(e.pointerId, {
@@ -1068,6 +1186,7 @@ canvas.onpointermove = e => {
   if (p) {
     dragPointer(p, x, y);
   } else if (
+    !player.run &&
     e.pointerType === "mouse" &&
     !view.selected &&
     !hidden &&
@@ -1097,6 +1216,11 @@ canvas.onpointerup = e => {
   if (p.dragging || (popup && popup !== "camps")) return;
   if (hidden) return toggleHide();
   if (view.selected) return;
+  if (player.run) {
+    if ($("#reading").hidden && player.run.waiting && !player.run.ready)
+      player.command("do-step");
+    return;
+  }
   const id = p.pin ?? view.pick(e.clientX, e.clientY);
   if (id) return select(id);
   if (popup === "camps") return menu();
@@ -1108,6 +1232,7 @@ canvas.onwheel = e => {
   view?.zoom(e.deltaY * (e.deltaMode ? 16 : 1));
 };
 function fail(reason: Label) {
+  player.close();
   failure = reason;
   view = undefined;
   document.body.className = "error";
@@ -1143,16 +1268,28 @@ async function start() {
     frames = 0,
     stamp = 0,
     frameId = 0;
+  let currentStep = "";
   function animate(now: number) {
     if (!view || document.hidden) return;
     try {
       const dt = Math.min(0.07, (now - last) / 1000);
       last = now;
+      if (player.run) {
+        const keys = view.movement.keys;
+        const dir =
+          Number(keys.has("ArrowUp") || keys.has("KeyW")) -
+          Number(keys.has("ArrowDown") || keys.has("KeyS"));
+        player.update(lang, dt, dir);
+        if (player.run.step.id !== currentStep) {
+          currentStep = player.run.step.id;
+          history.replaceState(null, "", path());
+        }
+      }
       view.frame(dt);
       locationInfo();
       if (!dimensions.hidden && !hidden && !view.selected)
         view.study.positionRulers(dimensions);
-      if (!pins.hidden && !hidden) view.positionPins(marks);
+      if (!player.run && !pins.hidden && !hidden) view.positionPins(marks);
       if (!view.selected && !hidden) {
         const bearing =
           ((Math.round((-view.camera.rotation.y * 180) / Math.PI) % 360) +
@@ -1191,6 +1328,7 @@ async function start() {
   }
   document.addEventListener("visibilitychange", () => {
     view?.movement.stop();
+    player.suspend();
     cancelAnimationFrame(frameId);
     if (!document.hidden) {
       last = stamp = performance.now();

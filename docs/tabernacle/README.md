@@ -1,6 +1,6 @@
 # Moses' Tabernacle
 
-We are designing a walkable reconstruction of the wilderness sanctuary for Graphe. Visitors can explore the courtyard and both rooms, inspect the furnishings and check their sources in Portuguese, English or Spanish. Select a [role and occasion](ROLES.md) to try the routes, preparation and access checks. Full ceremonies are planned for a later milestone.
+We are designing a walkable reconstruction of the wilderness sanctuary for Graphe. Visitors can explore the courtyard and both rooms, inspect the furnishings and check their sources in Portuguese, English or Spanish. Select a [role and occasion](ROLES.md) to try the routes, preparation and access checks. Open [Ceremonies](CEREMONIES.md) to watch a service, participate in a role or read the lesson.
 
 This directory contains the approved scope, initial research and acceptance criteria. The [standalone application](../../tabernacle/README.md) runs locally. See the [courtyard report](courtyard/README.md), [interior report](interior/README.md) and [milestones](ROADMAP.md). The application uses standalone TypeScript compiled to JavaScript, native browser controls, Three.js and WebGPU only. The existing Graphe site stays independent.
 

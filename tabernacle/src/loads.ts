@@ -136,8 +136,8 @@ export function loads(scene: T.Scene) {
     group.visible = false;
     scene.add(group);
   }
-  return (a: Access) => {
+  return (a?: Access) => {
     for (const group of Object.values(groups)) group.visible = false;
-    if (a.hasLoad) groups[a.choice.family].visible = true;
+    if (a?.hasLoad) groups[a.choice.family].visible = true;
   };
 }

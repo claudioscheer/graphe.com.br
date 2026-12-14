@@ -76,7 +76,7 @@ function sandTexture() {
   return map;
 }
 
-function relief(x: number, z: number) {
+export function relief(x: number, z: number) {
   const d = Math.hypot(x, z);
   const rough = noise(x / 11, z / 11);
   const hill = noise(x / 30, z / 30);

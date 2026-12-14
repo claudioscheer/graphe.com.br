@@ -7,6 +7,8 @@ import { markerRooms, isSection, type Place, type Section } from "./rooms.js";
 import { Motion } from "./motion.js";
 import * as T from "three/webgpu";
 import { desert } from "./desert.js";
+import { Stage } from "./ceremonies/stage.js";
+import type { Run } from "./ceremonies/run.js";
 import { Movement } from "./movement.js";
 import { structures } from "./structures.js";
 import { ids, type Id } from "./text.js";
@@ -109,6 +111,14 @@ export class View {
   lidOpen = false;
   private lid?: T.Group;
   private displayLamp?: T.Group;
+  private stage?: Stage;
+  private run?: Run;
+  play(run?: Run) {
+    this.movement.suspend();
+    this.run = run;
+    if (run) this.stage ??= new Stage(this.scene, this.objects);
+    else this.stage?.stop();
+  }
   get place(): Place {
     return this.section ?? this.movement.room;
   }
@@ -262,11 +272,13 @@ export class View {
     }
   }
   look(dx: number, dy: number) {
+    if (this.run) return this.stage!.look(dx);
     if (!this.selected && this.section) return this.study.drag(dx, dy);
     if (!this.selected) return this.movement.look(dx, dy);
     this.motion.drag(dx, dy);
   }
   zoom(dy: number) {
+    if (this.run) return this.stage!.dolly(dy);
     if (!this.selected && this.section) return this.study.zoom(dy);
     if (!this.selected) return this.movement.zoom(dy);
     this.motion.zoom(dy);
@@ -377,7 +389,8 @@ export class View {
       this.night ? 0 : 1,
       this.reduced.matches ? 1 : Math.min(1, dt * 6),
     ));
-    if (!this.reduced.matches) this.elapsed += dt;
+    if (!this.reduced.matches && (!this.run || this.run.playing))
+      this.elapsed += dt;
     if (this.selected) {
       if (this.selected === "lampstand" && this.displayLamp)
         flicker(this.displayLamp, this.elapsed);
@@ -407,7 +420,9 @@ export class View {
       this.renderer.render(this.study.scene, this.study.camera);
       return;
     }
-    this.movement.update(dt);
+    if (this.run) this.stage!.frame(this.run, dt);
+    else this.movement.update(dt);
+    const activeCamera = this.run ? this.stage!.camera : this.camera;
     this.sun.color.setRGB(0.32 + 0.68 * day, 0.49 + 0.41 * day, 1 - 0.25 * day);
     this.sun.intensity = 0.52 + 1.78 * day;
     this.sky.color.setRGB(0.29 + 0.57 * day, 0.46 + 0.46 * day, 1);
@@ -421,17 +436,18 @@ export class View {
     this.sanctuary(
       this.elapsed,
       this.bright,
-      this.movement.observer,
-      this.camera.position,
+      this.run ? activeCamera.position : this.movement.observer,
+      activeCamera.position,
       this.movement.access,
+      !!this.run,
     );
-    if (this.place !== "courtyard") {
+    if (this.run ? this.run.indoor : this.place !== "courtyard") {
       this.sky.intensity = this.bright ? 1.35 : 0.2 + 0.31 * day;
       this.scene.environmentIntensity = this.bright ? 0.67 : 0.12 + 0.1 * day;
     }
-    this.showLoad(this.movement.access);
+    this.showLoad(this.run ? undefined : this.movement.access);
     this.fire(this.elapsed);
     this.landscape.update(day, this.elapsed);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, activeCamera);
   }
 }

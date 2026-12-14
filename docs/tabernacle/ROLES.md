@@ -12,7 +12,7 @@ Press **R** or use the role button below the title in the [standalone applicatio
 
 Choose **Levite** and **Assigning the loads** to compare the [Kohathite covered load](roles/kohath.jpg), [Gershonite textiles](roles/gershon.jpg) and [Merarite frame and bars](roles/merari.jpg). The bundles illustrate a single assignment for each family.
 
-The current build uses one participant at a time. Each occasion represents a particular interval. Changing the occasion recomputes access immediately. The model stays assembled while the visitor compares routes. The annual lesson skips from the linen preparation to the incense entry. The basin is a navigation point for the preparation lesson. Leviticus 16:4 specifies bathing in water without naming that basin. The preparation buttons record completion within the lesson. Full ceremonial sequences and movements of additional participants remain future work.
+Free exploration uses one participant at a time. Each occasion represents a particular interval. Changing the occasion recomputes access immediately. The model stays assembled while the visitor compares routes. The annual access exercise skips from the linen preparation to the incense entry. The basin is a navigation point for the preparation lesson. Leviticus 16:4 specifies bathing in water without naming that basin. The preparation buttons record completion within the lesson. Open [Ceremonies](CEREMONIES.md) to follow Aaron, the priests and the attendant through the annual service. Each assigned action belongs to that scene. It grants no access in free exploration.
 
 ## Ordinary service while the camp is stationary
 

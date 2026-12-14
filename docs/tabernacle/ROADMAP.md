@@ -1,6 +1,6 @@
 # Delivery and acceptance
 
-The playable route now extends from the eastern gate through both rooms. See the [courtyard checks](courtyard/README.md) and [interior checks](interior/README.md). The [role selector and access checks](ROLES.md) cover six perspectives and nine occasions. The full ceremony sequences follow in a later stage.
+The playable route now extends from the eastern gate through both rooms. See the [courtyard checks](courtyard/README.md) and [interior checks](interior/README.md). The [role selector and access checks](ROLES.md) cover six perspectives and nine occasions. The [ceremony player](CEREMONIES.md) covers thirteen lessons. Departure and arrival are still planned.
 
 ## Order of work
 

@@ -51,9 +51,25 @@ Press **R** or select **Observer** below the title. Choose a person and an occas
 | [High priest](http://127.0.0.1:4173/en/tabernacle/?role=high-priest&occasion=atonement)    | Try the Day of Atonement. Bathe, put on linen and begin the incense entry at the tent.                   |
 | [Moses](http://127.0.0.1:4173/en/tabernacle/?role=moses&occasion=meeting)                  | Compare the meeting, placement of the ark and the moment the cloud fills the tent.                       |
 
-The nine occasions model access at selected moments. Buttons represent preparation and handoffs. The tent remains assembled during the lessons. The full ceremony, bathing, wrapping and transport sequences are outside this stage. See [the role rules and examples](../docs/tabernacle/ROLES.md).
+The nine occasions model access at selected moments. Buttons represent preparation and handoffs. The tent remains assembled during the lessons. Open **Ceremonies** to follow a service. Wrapping and transport remain separate from these scenes. See [the role rules and examples](../docs/tabernacle/ROLES.md).
 
 Changing roles, families or occasions starts a new assignment. **Start over** repeats the current assignment. Shared links retain the role, family and occasion. Each new visit starts with fresh preparation. Object inspection and architectural views let you study any room without moving your character there. Flight leaves the character on the ground and suspends participation.
+
+## Follow a ceremony
+
+Choose **Ceremonies** below the language controls. Select an offering, a regular service or a sacred occasion. **Watch** follows the full sequence. **Read the lesson** opens the transcript, passage references and study notes. Expand **Christian reading** for a separate comparison with Hebrews. Audio uses a local speech voice when one is available for the selected language.
+
+Try the [burnt offering as the worshipper](http://127.0.0.1:4173/en/tabernacle/?ceremony=burnt&participant=israelite) or [Aaron’s return behind the veil](http://127.0.0.1:4173/en/tabernacle/?ceremony=atonement&step=return). In **Participate**, the camera follows the whole ceremony and waits for your part.
+
+| Control                       | Action                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------- |
+| W and S or up and down arrows | Move along the short marked approach on your turn.                                       |
+| Space or the gold button      | Walk to the mark, then press again to confirm. During playback, Space pauses or resumes. |
+| Left and right arrows         | Review a step or advance after your action.                                              |
+| Drag and wheel or pinch       | Adjust the framed view within each shot.                                                 |
+| Escape                        | Close the reading or return to exploration.                                              |
+
+Links preserve the lesson, step and assigned participant. A fresh visit starts the step again. You can switch languages or change the sky during a lesson. On exit, the previous sky, exploration role, position and permissions return. See [the ceremony notes and examples](../docs/tabernacle/CEREMONIES.md).
 
 ## Visit the sanctuary
 

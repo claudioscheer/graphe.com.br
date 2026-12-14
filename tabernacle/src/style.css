@@ -1191,3 +1191,336 @@ aside .rail:first-child span {
     padding: 4px 7px;
   }
 }
+
+/* Ceremonies */
+#ceremonies {
+  position: fixed;
+  right: var(--pad);
+  top: max(96px, calc(72px + env(safe-area-inset-top)));
+}
+#ceremonies svg {
+  color: var(--gold);
+}
+:is(.error, .inspect, .section) #ceremonies,
+.ceremony
+  :is(
+    #roles,
+    #places,
+    #compass,
+    #ceremonies,
+    #pins,
+    footer,
+    #touch,
+    #notice,
+    #dimensions
+  ),
+.reading #service,
+#service:empty {
+  display: none !important;
+}
+#popup.ceremonies,
+#reading {
+  width: min(390px, 100vw - 2 * var(--pad));
+  top: 90px;
+  right: var(--pad);
+  bottom: auto;
+  max-height: calc(100dvh - 105px);
+  padding: 12px 20px 20px;
+}
+#popup.ceremonies label {
+  display: block;
+  font-size: 14px;
+  margin-top: 14px;
+}
+#popup.ceremonies select {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #bcb09e;
+  border-radius: 9px;
+  padding: 8px;
+  background: transparent;
+  font:
+    500 16px Outfit,
+    sans-serif;
+  color: var(--ink);
+  margin: 4px 0 9px;
+}
+#popup.ceremonies > button {
+  flex-direction: row;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--ivory);
+  border-radius: 24px;
+}
+#popup.ceremonies > button[data-action="participate"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+#popup.ceremonies > button:hover {
+  background: #6a4620;
+  color: white;
+}
+#popup.ceremonies small {
+  display: block;
+  margin-top: 15px;
+  color: #645845;
+  line-height: 1.35;
+}
+.lesson-meta,
+#reading small {
+  font-size: 14px;
+  color: #81511a;
+}
+#service {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.service-info,
+.service-card {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--chrome);
+  border: 1px solid #fff3d52e;
+  box-shadow: 0 6px 26px #1c150e24;
+  pointer-events: auto;
+}
+.service-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  top: max(24px, env(safe-area-inset-top));
+  border-radius: 30px;
+  padding: 2px 3px 2px 22px;
+  max-width: calc(100vw - 660px);
+  line-height: 1.2;
+  font-weight: 510;
+}
+.service-info button {
+  background: #ffffff12;
+}
+.service-card {
+  bottom: max(22px, env(safe-area-inset-bottom));
+  width: min(680px, 100vw - 2 * var(--pad));
+  border-radius: 20px;
+  padding: 17px 24px 11px;
+  max-height: 49dvh;
+  overflow: auto;
+}
+.byline {
+  font-size: 14px;
+  color: var(--gold);
+}
+.service-card h2 {
+  font-size: 25px;
+  margin: 5px 0;
+}
+.service-card p {
+  margin: 6px 0 14px;
+  line-height: 1.4;
+}
+.service-card progress {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 3px;
+  accent-color: var(--gold);
+}
+.service-card progress::-webkit-progress-bar {
+  background: #fff2d22e;
+}
+.service-card progress::-webkit-progress-value {
+  background: var(--gold);
+}
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+}
+.transport button {
+  background: transparent;
+}
+.transport [data-action="read-lesson"] {
+  margin-left: auto;
+}
+.transport [data-action="playback"] {
+  background: #fff2d21c;
+}
+.transport button:hover,
+.service-info button:hover {
+  background: #fff2d236;
+}
+.transport button:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+.transport [data-action="do-step"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.transport [data-action="do-step"]:hover {
+  background: var(--ivory);
+}
+#reading {
+  position: fixed;
+  z-index: 4;
+  color: var(--ink);
+  background: #f6f0e4;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-radius: 16px;
+  width: min(470px, 100vw - 2 * var(--pad));
+}
+#reading .rail {
+  position: sticky;
+  top: -12px;
+  padding: 12px 0;
+  background: #f6f0e4;
+  border-bottom: 1px solid var(--rule);
+}
+#reading h2 {
+  font-size: 24px;
+}
+#reading ol {
+  padding-left: 24px;
+}
+#reading li {
+  margin-bottom: 16px;
+  padding-left: 5px;
+}
+#reading li[aria-current] strong {
+  color: #90540d;
+}
+#reading details {
+  border-top: 1px solid var(--rule);
+  padding: 12px 0;
+}
+#reading summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+@media (max-width: 1090px) {
+  .service-info {
+    top: 88px;
+    max-width: calc(100vw - 2 * var(--pad));
+    width: max-content;
+  }
+}
+@media (max-width: 760px) {
+  #ceremonies {
+    top: 125px;
+  }
+  #ceremonies button {
+    font-size: 13px;
+    min-height: 44px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+  #popup.ceremonies,
+  #reading {
+    top: 66px;
+    max-height: calc(100dvh - 78px);
+    padding: 12px 15px;
+  }
+  .service-info {
+    top: 65px;
+    font-size: 14px;
+    padding-left: 15px;
+    gap: 9px;
+  }
+  .service-info button {
+    min-height: 39px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .service-card {
+    padding: 12px 14px 8px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .service-card p {
+    font-size: 14px;
+    margin-bottom: 9px;
+  }
+  .service-card h2 {
+    font-size: 20px;
+  }
+  .byline {
+    font-size: 12px;
+  }
+  .transport {
+    gap: 1px;
+    flex-wrap: wrap;
+    margin-top: 5px;
+  }
+  .transport button {
+    min-width: 40px;
+    min-height: 42px;
+  }
+  .transport [data-action="do-step"] {
+    order: -1;
+    width: 100%;
+    font-size: 14px;
+    margin-block: 3px;
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .ceremony #brand,
+  .service-info span {
+    display: none;
+  }
+  .service-info {
+    top: 10px;
+    left: 12px;
+    transform: none;
+    padding: 0;
+  }
+  .ceremony header {
+    justify-content: end;
+    top: 10px;
+  }
+  .service-card {
+    padding: 9px 16px;
+    bottom: 5px;
+  }
+  .service-card h2 {
+    font-size: 17px;
+  }
+  .service-card p {
+    font-size: 13px;
+    line-height: 1.25;
+    margin: 3px 0 6px;
+  }
+  .transport {
+    margin-top: 3px;
+  }
+  .transport [data-action="do-step"] {
+    width: auto;
+    order: 0;
+    min-height: 36px;
+  }
+  .transport button {
+    min-height: 36px;
+  }
+}
+.lesson-choices {
+  display: flex;
+  gap: 6px;
+}
+#popup .lesson-choices button {
+  flex: 1;
+  padding-inline: 8px;
+  border: 1px solid var(--rule);
+  font-size: 14px;
+  white-space: normal;
+}
+#popup .lesson-choices [data-action="watch"] {
+  background: var(--ink);
+  color: var(--ivory);
+}
+#popup .lesson-choices [data-action="watch"]:hover {
+  background: #6a4620;
+}
