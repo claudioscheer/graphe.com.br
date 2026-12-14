@@ -1,0 +1,673 @@
+import * as T from "three/webgpu";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+type Point = [number, number, number];
+type Finish = T.MeshStandardMaterial;
+const { PI, sin, cos } = Math;
+const vector = (p: Point) => new T.Vector3(...p);
+
+// Bake static parts into one draw per finish per independently inspectable object.
+class Model {
+  private batches = new Map<Finish, T.BufferGeometry[]>();
+
+  add(m: Finish, g: T.BufferGeometry, center: Point, rotation?: T.Quaternion) {
+    if (rotation) g.applyQuaternion(rotation);
+    g.translate(...center);
+    if (!g.index)
+      g.setIndex(
+        Array.from({ length: g.attributes.position.count }, (_, i) => i),
+      );
+    if (!this.batches.has(m)) this.batches.set(m, []);
+    this.batches.get(m)!.push(g);
+  }
+
+  box(m: Finish, c: Point, sizes: Point) {
+    this.add(m, new T.BoxGeometry(...sizes), c);
+  }
+
+  rod(m: Finish, a: Point, b: Point, r: number, rTop = r, sides = 10) {
+    const axis = vector(b).sub(vector(a));
+    const q = new T.Quaternion().setFromUnitVectors(
+      new T.Vector3(0, 1, 0),
+      axis.clone().normalize(),
+    );
+    this.add(
+      m,
+      new T.CylinderGeometry(rTop, r, axis.length(), sides),
+      vector(a).lerp(vector(b), 0.5).toArray(),
+      q,
+    );
+  }
+
+  sheet(
+    m: Finish,
+    cols: number,
+    rows: number,
+    repeats: [number, number],
+    position: (u: number, v: number) => Point,
+  ) {
+    const g = new T.PlaneGeometry(1, 1, cols, rows);
+    const { position: p, uv } = g.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const u = uv.getX(i),
+        v = uv.getY(i);
+      p.setXYZ(i, ...position(u, v));
+      uv.setXY(i, u * repeats[0], v * repeats[1]);
+    }
+    g.computeVertexNormals();
+    this.add(m, g, [0, 0, 0]);
+  }
+
+  finish(x: number) {
+    const group = new T.Group();
+    group.position.x = x;
+    for (const [material, parts] of this.batches) {
+      const geometry = mergeGeometries(parts);
+      const mesh = new T.Mesh(geometry, material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
+  }
+}
+
+function texture(kind: "linen" | "screen" | "hide" | "bronze") {
+  const canvas = document.createElement("canvas");
+  const n = (canvas.width = canvas.height = 512);
+  const c = canvas.getContext("2d")!;
+  const cloth = kind === "linen" || kind === "screen";
+  function rect(color: string, x: number, y: number, w: number, h: number) {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  }
+  rect(
+    { linen: "#f1e4c9", screen: "#224379", hide: "#977151", bronze: "#e4a269" }[
+      kind
+    ],
+    0,
+    0,
+    n,
+    n,
+  );
+
+  // Reversible woven design. The motif is illustrative, only the yarn colors
+  // and technique are specified for the entrance screens.
+  if (kind === "screen") {
+    const linen = "#ffe5b1",
+      red = "#bb3630",
+      purple = "#642451",
+      blue = "#223c78";
+    function diamond(x: number, y: number, r: number, color: string) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(PI / 4);
+      rect(
+        color,
+        -r / Math.SQRT2,
+        -r / Math.SQRT2,
+        r * Math.SQRT2,
+        r * Math.SQRT2,
+      );
+      c.restore();
+    }
+    for (let i = 0; i < 4; i++) {
+      const x = i * 128;
+      rect(i % 2 ? purple : blue, x, 0, 128, 512);
+      for (const dx of [0, 120]) rect(red, x + dx, 0, 8, 512);
+      for (const dx of [10, 116]) rect(linen, x + dx, 0, 2, 512);
+      for (let y = 96; y < 446; y += 64) {
+        for (const dx of [22, 106]) diamond(x + dx, y, 6, linen);
+        diamond(x + 64, y, 29, linen);
+        diamond(x + 64, y, 25, i % 2 ? blue : red);
+        diamond(x + 64, y, 12, linen);
+        diamond(x + 64, y, 8, purple);
+      }
+    }
+    for (const y of [0, 448]) {
+      rect(red, 0, y, n, 64);
+      for (const t of [4, 8, 54, 58]) rect(linen, 0, y + t, n, 2);
+      for (let x = 16; x < n; x += 32) {
+        diamond(x, y + 32, 17, linen);
+        diamond(x, y + 32, 13, blue);
+        diamond(x, y + 32, 6, linen);
+      }
+    }
+  }
+  if (kind === "linen") {
+    for (const y of [3, 9, 499, 505]) rect("#c1a97b", 0, y, n, 2);
+    for (let y = 0; y < n; y += 6) rect("#cab996", 1, y, 2, 4);
+  }
+  if (kind === "hide") {
+    // Overlapping pieces with dark seams, folded edges and staggered stitches.
+    for (let row = 0; row < 2; row++) {
+      const y = 256 * row;
+      for (let col = -1; col < 2; col++) {
+        const x = 256 * col + 128 * row;
+        const grad = c.createLinearGradient(x, y, x + 48, y + 256);
+        grad.addColorStop(0, "#50372a");
+        grad.addColorStop(0.1, "#956d4e");
+        grad.addColorStop(0.7, col % 2 ? "#ab8361" : "#936e51");
+        grad.addColorStop(1, "#755239");
+        c.fillStyle = grad;
+        c.fillRect(x, y, 256, 256);
+        rect("#503828", x, y, 3, 256);
+        rect("#523622", x, y, 256, 3);
+        for (let j = 0; j < 256; j += 8) {
+          rect("#deb98c", x + j, y + 4, 5, 1);
+          rect("#deb98c", x + 5, y + j, 1, 5);
+        }
+      }
+    }
+  }
+  if (cloth) {
+    const dust = c.createLinearGradient(0, n * 0.77, 0, n);
+    dust.addColorStop(0, "rgba(152, 96, 57, 0)");
+    dust.addColorStop(1, "rgba(152, 96, 57, .23)");
+    c.fillStyle = dust;
+    c.fillRect(0, 0, n, n);
+  }
+  // Deterministic mottling and thread-scale variation for close inspection.
+  let seed = 42;
+  const rand = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  if (!cloth) {
+    // Blend several sizes of speckles so hammered metal reads differently
+    // from a repeating fabric weave at walking distance.
+    const tile = document.createElement("canvas");
+    const brush = tile.getContext("2d")!;
+    c.globalCompositeOperation = "overlay";
+    c.globalAlpha = 0.14;
+    for (const size of [8, 24, 64, 120]) {
+      tile.width = tile.height = size;
+      const grain = brush.createImageData(size, size);
+      for (let j = 0; j < grain.data.length; j += 4) {
+        grain.data[j] = grain.data[j + 1] = grain.data[j + 2] = rand() * 255;
+        grain.data[j + 3] = 255;
+      }
+      brush.putImageData(grain, 0, 0);
+      c.drawImage(tile, 0, 0, n, n);
+    }
+  }
+  const data = c.getImageData(0, 0, n, n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const k = 4 * (y * n + x);
+      const wave =
+        sin(((x + 20 * sin((y * PI) / 64)) * PI) / 32) +
+        cos(((x + y) * PI) / 16) +
+        sin(((x - y) * PI) / 8);
+      const detail = cloth
+        ? ((x + y) % 2 ? -14 : 11) + 2 * wave
+        : 1.3 * wave + 3 * sin((y * PI) / 128);
+      const variation = (rand() - 0.5) * 24 + detail;
+      for (let i = 0; i < 3; i++) data.data[k + i] += variation;
+    }
+  c.putImageData(data, 0, 0);
+  const map = new T.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.anisotropy = 4;
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
+}
+
+function finishes() {
+  const standard = (color: number, metalness = 0, roughness = 0.82) =>
+    new T.MeshStandardMaterial({ color, metalness, roughness });
+  const surface = (kind: Parameters<typeof texture>[0]) => {
+    const metal = kind === "bronze";
+    const map = texture(kind);
+    return new T.MeshStandardMaterial({
+      transparent: kind === "linen",
+      opacity: kind === "linen" ? 0.96 : 1,
+      map,
+      bumpMap: map,
+      bumpScale: metal ? 0.003 : 0.007,
+      side: T.DoubleSide,
+      roughness: metal ? 0.34 : 0.92,
+      metalness: metal ? 0.69 : 0,
+    });
+  };
+  return {
+    linen: surface("linen"),
+    screen: surface("screen"),
+    hide: surface("hide"),
+    bronze: surface("bronze"),
+    darkBronze: standard(0x7b4327, 0.6, 0.51),
+    copper: standard(0xf7b274, 0.66, 0.31),
+    silver: standard(0xf5e9dc, 0.6, 0.32),
+    gold: standard(0xf9be48, 0.58, 0.29),
+    post: standard(0x815137),
+    cord: standard(0xac8859),
+    red: standard(0x96342b),
+    hair: standard(0x412d28),
+  };
+}
+type Palette = ReturnType<typeof finishes>;
+
+function upright(
+  m: Model,
+  p: Palette,
+  x: number,
+  z: number,
+  h: number,
+  sacred = false,
+) {
+  const r = sacred ? 0.205 : 0.114;
+  const metal = sacred ? p.gold : p.silver;
+  m.box(p.darkBronze, [x, 0.19, z], [r * 3.5, 0.38, r * 3.5]);
+  m.box(p.bronze, [x, 0.35, z], [r * 3.8, 0.095, r * 3.8]);
+  m.rod(sacred ? p.gold : p.post, [x, 0.35, z], [x, h + 0.07, z], r, r * 0.92);
+  for (const y of [0.43, h - 0.22, h + 0.045]) {
+    m.rod(metal, [x, y, z], [x, y + 0.083, z], r * 1.19);
+  }
+  // Silver hooks support the court cords, gold hooks the tent entrance.
+  const turnX = sacred || Math.abs(x) >= 49 || x === 0;
+  m.add(
+    metal,
+    new T.TorusGeometry(0.084, 0.019, 5, 12, 1.62 * PI),
+    [x - (turnX ? r : 0), h - 0.059, z - (turnX ? 0 : r)],
+    turnX
+      ? undefined
+      : new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), PI / 2),
+  );
+  m.rod(metal, [x, h + 0.12, z], [x, h + 0.227, z], r * 1.38, r * 1.27);
+  m.rod(metal, [x, h + 0.227, z], [x, h + 0.31, z], r * 1.27, 0.045);
+}
+
+function tie(m: Model, p: Palette, a: Point, b: Point) {
+  const [x, , z] = b;
+  m.rod(p.cord, a, b, 0.022, 0.022, 5);
+  m.rod(p.bronze, [x, -0.05, z], [x, 0.31, z], 0.05, 0.06);
+  m.rod(p.darkBronze, [x, 0.29, z], [x, 0.35, z], 0.092);
+}
+
+function enclosure(p: Palette) {
+  const court = new Model(),
+    gate = new Model();
+  function panel(x: number, z: number, dx: number, dz: number) {
+    court.sheet(p.linen, 40, 9, [1, 1], (u, v) => {
+      const sag = sin(PI * u);
+      const wave =
+        0.05 * sin(36 * u + 1.3 * v) +
+        0.04 * cos(65 * u + v) +
+        0.1 * sin(PI * v);
+      const fold = sag * (0.15 * (1 - v) + wave);
+      return [
+        x + dx * u + (fold * dz) / 5,
+        0.06 + 4.94 * v - sag * (0.035 + 0.086 * v),
+        z + dz * u - (fold * dx) / 5,
+      ];
+    });
+    court.rod(p.cord, [x, 5, z], [x + dx, 5, z + dz], 0.026, 0.026, 6);
+  }
+  for (const s of [-1, 1]) {
+    for (let x = -50; x < 50; x += 5) {
+      panel(x, 25 * s, 5, 0);
+      if (x > -50) upright(court, p, x, 25 * s, 5);
+      tie(court, p, [x, 4.89, 25 * s], [x, 0.22, 28.4 * s]);
+    }
+    tie(court, p, [50, 4.89, 25 * s], [50, 0.22, 28.4 * s]);
+  }
+  for (let z = -25; z <= 25; z += 5) {
+    if (z < 25) panel(-50, z, 0, 5);
+    upright(court, p, -50, z, 5);
+    tie(court, p, [-50, 4.89, z], [-53.4, 0.22, z]);
+    if (z < -10 || (z >= 10 && z < 25)) panel(50, z, 0, 5);
+    if (Math.abs(z) > 10) {
+      upright(court, p, 50, z, 5);
+      tie(court, p, [50, 4.89, z], [53.4, 0.22, z]);
+    }
+  }
+
+  // Four gate posts frame the passage. The adjacent southern linen panel
+  // ends on its own support just behind the screen.
+  upright(court, p, 49.55, 10, 5);
+  for (const z of [-10, -2, 2, 10]) upright(gate, p, 0, z, 5);
+  gate.rod(p.cord, [0, 5, -10], [0, 5, 10], 0.045);
+  const gateFold = (u: number, v: number) =>
+    sin(64 * u + 2 * v) * 0.096 + 0.058 * cos(113 * u - v) + 0.18 * sin(PI * v);
+  for (const side of [-1, 1]) {
+    tie(gate, p, [0, 4.9, 10 * side], [3.8, 0.22, 10 * side]);
+    gate.sheet(p.screen, 100, 32, [2, 1], (u, v) => {
+      const fold = gateFold(u, v);
+      const edge = 2 + 0.52 * sin(v * PI) * Math.pow(1 - u, 5);
+      return [
+        fold,
+        0.06 + 4.94 * v - 0.045 * sin(PI * u),
+        side * (edge + 8 * u),
+      ];
+    });
+    for (let i = 0; i < 9; i++) {
+      const z = side * (2 + i);
+      gate.add(
+        p.silver,
+        new T.TorusGeometry(0.09, 0.019, 6, 10),
+        [0, 5, z],
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), PI / 2),
+      );
+    }
+    for (let i = 0; i < 32; i++) {
+      const z = side * (2.08 + i * 0.25);
+      const x = gateFold((Math.abs(z) - 2) / 8, 0);
+      gate.rod(p.cord, [x, 0.06, z], [x, 0, z + 0.035], 0.018, 0.009, 5);
+    }
+  }
+  return { court: court.finish(0), "east-gate": gate.finish(50) };
+}
+
+function sanctuary(p: Palette) {
+  const m = new Model();
+  // The tent's east end faces +X. Count five gold-covered posts at its screen.
+  for (let z = -5; z <= 5; z += 2.5) upright(m, p, 15, z, 10, true);
+  m.sheet(p.screen, 128, 36, [2, 1], (u, v) => {
+    const fold = 0.078 * sin(145 * u + v) + 0.064 * cos(90 * u - 1.5 * v);
+    return [14.75 + fold, 0.07 + v * 9.98, 10 * u - 5];
+  });
+  // Reveal narrow edges of each layer under the outer hide. Drapery lengths
+  // and seams of the red and outer skins are reconstructed.
+  for (const s of [-1, 1]) {
+    m.box(p.hair, [0, 5, s * 5], [30, 10, 0.17]);
+    m.box(p.gold, [0, 9.9, s * 5], [30, 0.24, 0.26]);
+    m.box(p.hair, [0, 10.11, s * 4.99], [30.2, 0.23, 0.42]);
+    m.box(p.red, [0, 10.22, s * 4.99], [30.45, 0.15, 0.5]);
+    m.sheet(p.red, 120, 9, [1, 1], (u, v) => {
+      const hem = 0.88 + 0.16 * cos(46 * u) + 0.09 * sin(81 * u);
+      return [
+        30.3 * (u - 0.5),
+        hem + (10.23 - hem) * v,
+        s * (5.22 + 0.036 * sin(69 * u + 4 * v)),
+      ];
+    });
+    m.sheet(p.hide, 180, 24, [5, 1.5], (u, v) => {
+      const hem =
+        1.33 + 0.19 * cos(46 * u) + 0.095 * sin(81 * u) + 0.085 * sin(130 * u);
+      const ripple =
+        0.065 * sin(69 * u + 4 * v) +
+        0.05 * cos(125 * u - v) +
+        0.045 * sin(237 * u);
+      return [
+        30.6 * (u - 0.5),
+        hem + (10.4 - hem) * v,
+        s * (5.34 + (1 - v) * 0.24 + ripple * sin(PI * (1 - v) * 0.7)),
+      ];
+    });
+    for (let x = -15; x <= 15; x += 5) {
+      tie(m, p, [x, 10.35, s * 5.3], [x, 0.24, s * 8]);
+    }
+  }
+  m.box(p.hair, [-15, 5, 0], [0.16, 10, 10]);
+  m.box(p.red, [-15.12, 5.54, 0], [0.16, 9.4, 10.54]);
+  m.sheet(p.hide, 64, 24, [2, 1.5], (u, v) => [
+    -15.3 - (1 - v) * (0.15 + 0.075 * sin(83 * u - v)),
+    10.4 * v + (1 - v) * (1.43 + 0.1 * sin(36 * u)),
+    (u - 0.5) * 10.68,
+  ]);
+  // A nearly level roof, with slight sag between supports.
+  m.sheet(p.hide, 132, 48, [5, 2], (u, v) => [
+    30.6 * (u - 0.5),
+    10.4 +
+      sin(PI * v) *
+        (-0.036 + 0.021 * cos(12 * PI * u) + 0.015 * sin(114 * u + 3 * v)),
+    10.68 * (v - 0.5),
+  ]);
+  m.box(p.red, [0, 10.22, 0], [30.46, 0.18, 10.52]);
+  m.box(p.hair, [0, 10.08, 0], [30.28, 0.12, 10.37]);
+  m.box(p.screen, [0, 9.96, 0], [30, 0.15, 10.29]);
+  for (let x = -15; x <= 15; x += 5)
+    m.rod(p.cord, [x, 10.43, -5.34], [x, 10.43, 5.34], 0.034);
+  return m.finish(-25);
+}
+
+function altar(p: Palette) {
+  const m = new Model();
+  const black = new T.MeshStandardMaterial({
+    color: 0x37241e,
+    roughness: 0.95,
+  });
+  const char = new T.MeshStandardMaterial({
+    color: 0x201413,
+    roughness: 0.9,
+    emissive: 0x782203,
+    emissiveIntensity: 0.44,
+  });
+  const ember = new T.MeshStandardMaterial({
+    color: 0x942504,
+    emissive: 0xff4309,
+    emissiveIntensity: 2,
+  });
+  // Hollow body. Repeat the fittings on each side of a five-cubit square.
+  for (let face = 0; face < 4; face++) {
+    const x = face % 2 === 0,
+      s = face < 2 ? 1 : -1;
+    const point = (a: number, h: number, b: number): Point =>
+      x ? [s * b, h, a] : [a, h, s * b];
+    const rail = (
+      mat: Finish,
+      h: number,
+      d: number,
+      w: number,
+      thick: number,
+      depth: number,
+    ) => {
+      m.box(mat, point(0, h, d), x ? [depth, thick, w] : [w, thick, depth]);
+    };
+    rail(p.bronze, 1.5, 2.34, x ? 4.9 : 4.34, 3, 0.22);
+    rail(black, 2.02, 2.215, 4.4, 1.7, 0.04);
+    rail(p.darkBronze, 0.19, 2.35, 4.95, 0.35, 0.26);
+    rail(p.darkBronze, 1.45, 2.35, 4.98, 0.21, 0.29);
+    rail(p.darkBronze, 2.85, 2.35, 4.96, 0.28, 0.26);
+    for (const y of [0.11, 0.35, 1.32, 1.56, 2.72, 2.97])
+      rail(p.copper, y, 2.36, 5, 0.052, 0.28);
+    for (const y of [0.23, 1.45, 2.84]) {
+      for (let i = -4; i <= 4; i++) {
+        m.rod(
+          p.bronze,
+          point(0.47 * i, y, 2.476),
+          point(0.47 * i, y, 2.525),
+          0.052,
+          0.035,
+          8,
+        );
+      }
+    }
+    for (const a of [-2.28, 2.28])
+      m.box(p.bronze, point(a, 1.5, 2.34), x ? [0.3, 3, 0.4] : [0.4, 3, 0.3]);
+    for (let i = -8; i <= 8; i++) {
+      // The grating crosses in both directions halfway up the altar.
+      if (s > 0)
+        m.rod(
+          p.darkBronze,
+          point(i * 0.26, 1.5, -2.24),
+          point(i * 0.26, 1.5, 2.24),
+          0.044,
+        );
+    }
+  }
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      // Taper each horn out of the upper corner.
+      m.rod(
+        p.bronze,
+        [a * 2.265, 2.91, b * 2.265],
+        [a * 2.31, 3.29, b * 2.31],
+        0.275,
+        0.183,
+        8,
+      );
+      m.rod(
+        p.bronze,
+        [a * 2.31, 3.29, b * 2.31],
+        [a * 2.41, 3.65, b * 2.41],
+        0.188,
+        0.056,
+        8,
+      );
+      m.box(p.darkBronze, [a * 1.93, 1.47, b * 2.54], [0.22, 0.24, 0.22]);
+      m.add(
+        p.bronze,
+        new T.TorusGeometry(0.213, 0.052, 8, 28),
+        [a * 1.93, 1.45, b * 2.7],
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), PI / 2),
+      );
+    }
+  for (const s of [-1, 1]) {
+    m.rod(
+      p.bronze,
+      [-3.87, 1.42, s * 2.7],
+      [3.87, 1.42, s * 2.7],
+      0.109,
+      0.109,
+      14,
+    );
+    for (const a of [-1, 1])
+      m.rod(
+        p.copper,
+        [a * 3.7, 1.42, s * 2.7],
+        [a * 3.86, 1.42, s * 2.7],
+        0.125,
+      );
+  }
+  // Leave the edges of the grate visible outside the fuel pile.
+  m.box(black, [0, 1.85, 0], [3.77, 0.69, 3.77]);
+  m.box(char, [0, 2.2, 0], [3.52, 0.12, 3.52]);
+  for (let i = 0; i < 100; i++) {
+    const ang = i * 2.4,
+      r = Math.sqrt(i / 100) * 1.83;
+    m.add(
+      i % 5 === 0 ? ember : char,
+      new T.DodecahedronGeometry(0.16 + 0.084 * sin(i)),
+      [r * sin(ang), 2.285 + 0.095 * cos(2 * i), r * cos(ang)],
+    );
+  }
+  for (let layer = 0; layer < 2; layer++) {
+    for (let j = -2; j <= 2; j++) {
+      const y = 2.43 + 0.31 * layer + 0.026 * sin(j * 2),
+        a = j * 0.58;
+      const angle = 0.12 * cos(j * 2.1);
+      const log = (d: number, h: number): Point =>
+        layer ? [d, h, a + angle * d] : [a + angle * d, h, d];
+      m.rod(
+        j === 0 ? char : black,
+        log(-1.68, y),
+        log(1.67, y + 0.035 * sin(j)),
+        0.168 + 0.02 * cos(j),
+        0.149 - 0.015 * sin(j),
+        8,
+      );
+      for (const s of [-1, 1])
+        m.rod(char, log(1.66 * s, y), log(1.72 * s, y), 0.134);
+    }
+  }
+  return m.finish(23);
+}
+
+function basin(p: Palette) {
+  const m = new Model();
+  const turn = (mat: Finish, points: [number, number][]) => {
+    m.add(
+      mat,
+      new T.LatheGeometry(
+        points.map(([r, h]) => new T.Vector2(r, h)),
+        64,
+      ),
+      [0, 0, 0],
+    );
+  };
+  turn(p.bronze, [
+    [0, 0],
+    [0.65, 0],
+    [0.67, 0.045],
+    [0.67, 0.11],
+    [0.6, 0.15],
+    [0.57, 0.22],
+    [0.39, 0.29],
+    [0.32, 0.39],
+    [0.275, 0.52],
+    [0.27, 0.8],
+    [0.31, 0.94],
+    [0.42, 1.05],
+    [0.51, 1.11],
+    [0.49, 1.22],
+    [0, 1.22],
+  ]);
+  turn(p.bronze, [
+    [0, 1.065],
+    [0.38, 1.074],
+    [0.53, 1.145],
+    [0.67, 1.23],
+    [0.79, 1.36],
+    [0.88, 1.49],
+    [0.933, 1.65],
+    [0.96, 1.81],
+    [0.96, 1.93],
+    [1, 1.97],
+    [1, 2.01],
+    [0.98, 2.04],
+    [0.94, 2.04],
+    [0.91, 2],
+    [0.904, 1.86],
+    [0.86, 1.65],
+    [0.75, 1.42],
+    [0.58, 1.3],
+    [0.38, 1.23],
+    [0, 1.22],
+  ]);
+  for (const [r, y, thick] of [
+    [0.646, 0.11, 0.027],
+    [0.33, 0.385, 0.035],
+    [0.28, 0.51, 0.023],
+    [0.28, 0.79, 0.023],
+    [0.49, 1.11, 0.041],
+    [0.96, 1.85, 0.022],
+    [0.96, 1.925, 0.024],
+    [0.97, 2.013, 0.031],
+  ]) {
+    m.add(
+      p.copper,
+      new T.TorusGeometry(r, thick, 8, 64),
+      [0, y, 0],
+      new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), PI / 2),
+    );
+  }
+  const water = new T.MeshStandardMaterial({
+    color: 0x629498,
+    vertexColors: true,
+    roughness: 0.24,
+    metalness: 0.24,
+  });
+  // Ripples tilt the water normals to catch the sky near the rim.
+  const disk = new T.RingGeometry(0, 0.91, 80, 48).rotateX(-PI / 2);
+  const pts = disk.attributes.position;
+  const shades = new Float32Array(pts.count * 3);
+  const glint = new T.Color();
+  for (let i = 0; i < pts.count; i++) {
+    const x = pts.getX(i),
+      z = pts.getZ(i);
+    const d = Math.hypot(x - 0.15, z + 0.1);
+    const drop = sin(41 * d) * Math.exp(-2.1 * d);
+    const ripple =
+      0.004 * sin(19 * x + 4 * cos(z * 5)) +
+      0.006 * cos(16 * z + 0.6 * sin(12 * x));
+    pts.setY(i, 0.014 * drop + ripple);
+    const shade =
+      1.02 - 0.4 * Math.hypot(x, z) ** 5 + 0.18 * drop + 10 * ripple;
+    glint.setScalar(shade).toArray(shades, i * 3);
+  }
+  disk.setAttribute("color", new T.BufferAttribute(shades, 3));
+  disk.computeVertexNormals();
+  m.add(water, disk, [0, 1.95, 0]);
+  return m.finish(5);
+}
+
+export function structures(): Record<
+  "east-gate" | "court" | "bronze-altar" | "bronze-basin" | "tent-screen",
+  T.Group
+> {
+  const p = finishes();
+  return {
+    ...enclosure(p),
+    "bronze-altar": altar(p),
+    "bronze-basin": basin(p),
+    "tent-screen": sanctuary(p),
+  };
+}

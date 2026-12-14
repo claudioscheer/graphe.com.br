@@ -1,0 +1,28 @@
+{
+  "name": "graphe-tabernacle",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node build.mjs",
+    "dev": "npm run build && node serve.mjs",
+    "start": "node serve.mjs",
+    "test": "npm run build && node test.mjs",
+    "integrate": "node integrate.mjs",
+    "benchmark": "npm run build && node benchmark.mjs",
+    "preview": "npm run build && node preview.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@fontsource-variable/outfit": "5.3.1",
+    "lucide": "1.91.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "@webgpu/types": "0.1.74",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "typescript": "7.0.2"
+  }
+}
