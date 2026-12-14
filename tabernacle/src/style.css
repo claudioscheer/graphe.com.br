@@ -917,12 +917,29 @@ aside p {
   }
 }
 
-canvas.move {
-  cursor: move;
+#popup.quality {
+  right: var(--pad);
 }
-.end [data-action="drag-move"][aria-pressed="true"] {
-  background: var(--gold);
-  color: var(--ink);
+#popup.quality > button[aria-pressed="true"] {
+  background: #eadfc9;
+}
+@media (max-width: 1080px) {
+  footer button span {
+    display: none;
+  }
+}
+@media (max-width: 610px) {
+  footer .group > button,
+  footer .end button,
+  footer .browse button {
+    padding: 0;
+    min-width: 38px;
+  }
+  footer .group,
+  footer .end,
+  footer .browse {
+    gap: 2px;
+  }
 }
 #popup.language > button,
 #popup.places > button {
@@ -938,14 +955,6 @@ canvas.move {
   order: 1;
   flex-shrink: 0;
 }
-@media (max-width: 1250px) {
-  .end [data-action="drag-move"] span {
-    display: none;
-  }
-  .end [data-action="drag-move"] {
-    padding: 0;
-  }
-}
 @media (max-width: 380px) {
   footer .group > button,
   .end button,
@@ -958,10 +967,13 @@ canvas.move {
   }
 }
 
+#roles,
+#ceremonies {
+  position: absolute;
+  top: calc(100% + 16px);
+}
 #roles {
-  position: fixed;
-  left: var(--pad);
-  top: max(96px, calc(72px + env(safe-area-inset-top)));
+  left: 0;
 }
 #roles button {
   padding: 8px 16px;
@@ -1022,16 +1034,27 @@ aside .rail:first-child span {
   font-size: 14px;
   margin: 8px 0;
 }
+#popup select {
+  background: transparent;
+  color: var(--ink);
+  min-height: 44px;
+  padding: 8px 36px 8px 12px;
+}
+@media (forced-colors: none) {
+  #popup select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 5.5 5 5 5-5' fill='none' stroke='%23201f1d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 14px 14px;
+    background-position: right 12px center;
+  }
+}
 #popup.roles select {
   min-width: 0;
   border: 1px solid #c3b69e;
-  background: transparent;
-  color: var(--ink);
   border-radius: 8px;
   font: inherit;
   font-weight: 520;
-  padding: 6px 8px;
-  min-height: 44px;
   max-width: 70%;
 }
 .rights {
@@ -1125,9 +1148,6 @@ aside .rail:first-child span {
   width: 16px;
 }
 @media (max-width: 950px) {
-  #roles {
-    top: 84px;
-  }
   #roles button {
     font-size: 14px;
     padding: 7px 12px;
@@ -1135,6 +1155,8 @@ aside .rail:first-child span {
 }
 @media (max-width: 760px) {
   #roles {
+    position: fixed;
+    left: var(--pad);
     top: 66px;
   }
   #places {
@@ -1194,9 +1216,7 @@ aside .rail:first-child span {
 
 /* Ceremonies */
 #ceremonies {
-  position: fixed;
-  right: var(--pad);
-  top: max(96px, calc(72px + env(safe-area-inset-top)));
+  right: 0;
 }
 #ceremonies svg {
   color: var(--gold);
@@ -1234,15 +1254,11 @@ aside .rail:first-child span {
 }
 #popup.ceremonies select {
   width: 100%;
-  min-height: 44px;
   border: 1px solid #bcb09e;
   border-radius: 9px;
-  padding: 8px;
-  background: transparent;
   font:
     500 16px Outfit,
     sans-serif;
-  color: var(--ink);
   margin: 4px 0 9px;
 }
 #popup.ceremonies > button {
@@ -1412,6 +1428,8 @@ aside .rail:first-child span {
 }
 @media (max-width: 760px) {
   #ceremonies {
+    position: fixed;
+    right: var(--pad);
     top: 125px;
   }
   #ceremonies button {

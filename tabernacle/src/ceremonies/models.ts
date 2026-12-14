@@ -72,26 +72,82 @@ export function animal(kind: Animal) {
   const leg = cow ? 0x71371f : goat ? 0x43322a : 0xaf9980;
   const root = new T.Group(),
     torso = new Parts();
-  torso.oval(coat, 0, 1.92, 0, 0.72, 0.82, 1.52);
-  torso.oval(coat, 0, 1.96, 0.87, 0.69, 0.81, 0.81);
-  torso.oval(coat, 0, 2.04, -0.88, 0.68, 0.82, 0.73);
-  torso.oval(coat, 0, 2.35, -1.38, 0.53, 0.56, 0.91, 0.65);
-  if (cow) torso.oval(coat, 0, 1.97, -1.34, 0.32, 0.64, 0.4, 0.5);
-  if (wool)
-    for (let i = 0; i < 370; i++) {
-      const y = 1 - (2 * (i + 0.5)) / 370,
-        r = Math.sqrt(1 - y * y),
-        a = i * 2.39996;
-      torso.oval(
-        i % 5 ? coat : 0xd6c5a7,
-        0.68 * Math.sin(a) * r,
-        1.95 + 0.8 * y,
-        1.55 * Math.cos(a) * r,
-        0.13,
-        0.136,
-        0.156,
-      );
+  // Cross-sections from neck to rump. The chest hangs lower than the
+  // flank, while the shoulder rises above the line of the back.
+  const profile = [
+    // depth, width, underside, back
+    [-2.13, 0.02, 2.57, 2.61],
+    [-1.92, 0.32, 2.24, 3.02],
+    [-1.64, 0.45, 1.89, 2.99],
+    [-1.4, 0.53, 1.45, 2.91],
+    [-1.16, 0.64, 1.25, cow ? 2.95 : 2.76],
+    [-0.88, 0.685, 1.19, cow ? 2.92 : 2.77],
+    [-0.46, 0.69, 1.14, 2.76],
+    [0, 0.72, 1.09, 2.73],
+    [0.42, 0.71, 1.14, 2.74],
+    [0.78, 0.655, 1.29, 2.78],
+    [1.12, 0.67, 1.34, 2.81],
+    [1.42, 0.51, 1.44, 2.65],
+    [1.59, 0.26, 1.65, 2.41],
+    [1.65, 0.01, 1.96, 2.03],
+  ];
+  const hide = new T.LatheGeometry(
+    profile.map(([z, w]) => new T.Vector2(w, z)),
+    32,
+  ).rotateX(Math.PI / 2);
+  const points = hide.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const [, width, low, high] = profile[i % profile.length];
+    const h = points.getY(i) / width;
+    points.setY(i, (low + high + (high - low) * h) * 0.5);
+    if (goat) points.setX(i, points.getX(i) * 0.85);
+  }
+  hide.computeVertexNormals();
+  torso.add(hide, coat);
+  const colors = torso.pieces[0].attributes.color;
+  const positions = torso.pieces[0].attributes.position;
+  for (let i = 0; i < colors.count; i++) {
+    const y = positions.getY(i),
+      z = positions.getZ(i);
+    const shade =
+      0.68 +
+      0.4 * T.MathUtils.smoothstep(y, 1.15, 2.8) +
+      0.036 * Math.sin(8 * z + 3 * y);
+    colors.setXYZ(
+      i,
+      colors.getX(i) * shade,
+      colors.getY(i) * shade,
+      colors.getZ(i) * shade,
+    );
+  }
+  if (cow) torso.oval(leg, 0, 1.95, -1.5, 0.14, 0.68, 0.275, -0.52);
+  if (wool) {
+    // Follow the changing girth so the fleece extends across the haunches.
+    for (let row = 0; row < 19; row++) {
+      const z = -1.36 + row * 0.163;
+      const next = profile.findIndex(section => section[0] > z);
+      const a = profile[next - 1],
+        b = profile[next];
+      const at = (i: number) =>
+        T.MathUtils.lerp(a[i], b[i], (z - a[0]) / (b[0] - a[0]));
+      const w = at(1),
+        h = (at(3) - at(2)) / 2;
+      const n = Math.ceil(31 * w);
+      for (let i = 0; i < n; i++) {
+        const angle =
+          ((i + row * 0.47 + 0.16 * Math.sin(row * 7 + i * 31)) * Math.PI * 2) /
+          n;
+        const r = 0.132 + 0.014 * Math.cos(row * 13 + i * 27);
+        torso.add(
+          new T.SphereGeometry(r, 8, 6),
+          i % 5 ? coat : 0xdbc9ab,
+          w * Math.sin(angle),
+          at(2) + h * (1 + Math.cos(angle)),
+          z + 0.032 * Math.cos(i * 13 + row),
+        );
+      }
     }
+  }
   torso.line(
     coat,
     0.064,
@@ -112,11 +168,34 @@ export function animal(kind: Animal) {
   root.add(trunk);
   const face = new Parts();
   face.oval(coat, 0, 0, 0, 0.4, 0.49, 0.46);
+  face.oval(cow ? 0xb06c48 : coat, 0, 0.025, -0.36, 0.24, 0.34, 0.18, -0.46);
   face.oval(goat ? leg : coat, 0, -0.21, -0.32, 0.306, 0.32, 0.484, -0.43);
+  face.oval(
+    cow ? 0xc68d67 : 0xd9bb99,
+    0,
+    -0.365,
+    -0.612,
+    0.294,
+    0.209,
+    0.179,
+    -0.32,
+  );
   face.oval(cow ? 0x50332b : dark, 0, -0.39, -0.67, 0.277, 0.17, 0.155, -0.23);
   face.oval(leg, 0, -0.51, -0.568, 0.207, 0.105, 0.165);
   if (goat) face.oval(dark, 0, -0.61, -0.42, 0.1, 0.24, 0.108);
   for (const side of [-1, 1]) {
+    face.oval(
+      leg,
+      side * 0.316,
+      0.105,
+      -0.238,
+      0.085,
+      0.052,
+      0.136,
+      -0.15,
+      side * 0.18,
+    );
+    face.oval(0x211714, side * 0.365, 0.024, -0.269, 0.042, 0.054, 0.065);
     face.oval(dark, side * 0.126, -0.36, -0.795, 0.062, 0.04, 0.033);
     face.oval(dark, side * 0.321, 0.023, -0.245, 0.067, 0.076, 0.081);
     face.oval(ivory, side * 0.361, 0.055, -0.296, 0.016, 0.016, 0.016);
@@ -185,11 +264,32 @@ export function animal(kind: Animal) {
     for (const end of [-1, 1]) {
       const thigh = new Parts(),
         shin = new Parts();
-      thigh.oval(coat, 0, 0, 0, 0.299, 0.617, 0.411);
-      thigh.oval(leg, 0, -0.51, 0, 0.178, 0.533, 0.18, 0.18 * end);
-      shin.oval(leg, 0, -0.04, 0, 0.18, 0.21, 0.166);
-      shin.oval(leg, 0, -0.411, 0.039, 0.116, 0.4, 0.112, -0.08);
-      shin.oval(dark, 0, -0.798, -0.037, 0.133, 0.128, 0.204);
+      thigh.oval(
+        coat,
+        0,
+        0.04,
+        0,
+        0.279,
+        0.69,
+        end > 0 ? 0.44 : 0.364,
+        end > 0 ? 0.24 : -0.06,
+      );
+      thigh.oval(leg, 0, -0.51, 0, 0.166, 0.53, 0.177, 0.12 * end);
+      shin.oval(leg, 0, -0.04, 0, 0.154, 0.18, 0.156);
+      shin.oval(leg, 0, -0.407, 0.021, 0.101, 0.41, 0.108, -0.06);
+      shin.oval(leg, 0, -0.681, 0.008, 0.12, 0.13, 0.127);
+      for (const toe of [-1, 1])
+        shin.oval(
+          dark,
+          toe * 0.067,
+          -0.823,
+          -0.049,
+          0.071,
+          0.1,
+          0.201,
+          -0.12,
+          toe * 0.04,
+        );
       const limb = new T.Group(),
         ankle = shin.mesh();
       ankle.position.y = -0.859;
@@ -276,22 +376,22 @@ export function vessel(
   );
   const contents = {
     blood: 0x752725,
-    water: 0x77b1b1,
     grain: 0xf8dd9d,
     coal: 0x4d3027,
     silver: 0xbfbebb,
     ash: 0x685d55,
     bread: 0xd98e44,
   };
-  p.oval(
-    contents[kind],
-    0,
-    0.039,
-    0,
-    0.36,
-    kind === "grain" ? 0.122 : 0.027,
-    0.36,
-  );
+  if (kind !== "water")
+    p.oval(
+      contents[kind],
+      0,
+      0.039,
+      0,
+      0.36,
+      kind === "grain" ? 0.122 : 0.027,
+      0.36,
+    );
   if (kind === "grain" || kind === "coal" || kind === "silver")
     for (let i = 0; i < 22; i++) {
       const a = i * 2.4,
@@ -360,4 +460,43 @@ export function plume() {
       });
     },
   };
+}
+
+// Representative portions. The local origin is the contact with the wood.
+export function portion(kind: "meat" | "fat" | "grain") {
+  const parts = new Parts();
+  if (kind === "grain") {
+    parts.oval(0xe2b664, 0, 0.065, 0, 0.2, 0.08, 0.15);
+    for (let i = 0; i < 12; i++)
+      parts.oval(
+        0xf8dfab,
+        0.12 * Math.cos(i * 2.4),
+        0.12,
+        0.08 * Math.sin(i * 2.4),
+        0.03,
+        0.024,
+        0.03,
+      );
+  } else {
+    const fat = kind === "fat";
+    parts.add(
+      new T.DodecahedronGeometry(1, 1).scale(0.39, 0.19, 0.27).rotateY(0.22),
+      fat ? 0xe3bf86 : 0x91422a,
+      0,
+      0.17,
+      0,
+    );
+    parts.oval(
+      fat ? 0xf3d7a6 : 0xab5533,
+      -0.11,
+      0.23,
+      0,
+      0.24,
+      0.17,
+      0.22,
+      0.19,
+    );
+    parts.oval(0xf0c893, 0.08, 0.31, 0.075, 0.23, 0.058, 0.105, -0.24, -0.21);
+  }
+  return parts.mesh();
 }

@@ -99,7 +99,7 @@ export function relief(x: number, z: number) {
 }
 
 function valley(camp: T.Vector3[]) {
-  const segments = 360;
+  const segments = 208;
   const ground = new T.PlaneGeometry(2, 2, segments, segments).rotateX(
     -Math.PI / 2,
   );
@@ -235,7 +235,7 @@ function tracks() {
   return stamps;
 }
 
-function rockAndGrass(scene: T.Scene) {
+function rockAndGrass(scene: T.Object3D) {
   const random = randomSequence(946);
   const material = new T.MeshStandardMaterial({ roughness: 1 });
   const shape = new T.IcosahedronGeometry(1, 0);
@@ -331,11 +331,12 @@ function rockAndGrass(scene: T.Scene) {
     }
   }
   scene.add(rocks, grasses);
+  return rocks;
 }
 
 // Small groupings suggest the larger camp beyond the explorable court.
 // Leave the eastern approach open and the walking area clear.
-function encampment(scene: T.Scene) {
+function encampment(scene: T.Object3D) {
   const random = randomSequence(211);
   const camp: T.Vector3[] = [];
   const positions: number[] = [],
@@ -556,9 +557,24 @@ function sky(scene: T.Scene) {
   };
 }
 
-export function desert(scene: T.Scene) {
-  const camps = encampment(scene);
-  scene.add(valley(camps.camp), tracks());
-  rockAndGrass(scene);
-  return { ...camps, update: sky(scene) };
+export function terrain() {
+  return valley(encampment(new T.Scene()).camp);
+}
+export function desert(scene: T.Scene, ground: T.Mesh) {
+  const group = new T.Group();
+  scene.add(group, ground);
+
+  const camps = encampment(group);
+  group.add(tracks());
+  const rocks = rockAndGrass(group);
+  const update = sky(scene);
+  const count = rocks.count;
+  return {
+    ...camps,
+    update,
+    detail(hidden: boolean, level: number) {
+      group.visible = !hidden;
+      rocks.count = Math.floor(count * level);
+    },
+  };
 }

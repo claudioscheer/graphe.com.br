@@ -1,6 +1,6 @@
 # Graphe Tabernacle
 
-Explore the courtyard and both rooms of Moses' Tabernacle in the browser. The application generates the desert, tents, cloth, furnishings and walking figure locally. All text and fonts ship with the build.
+Explore the courtyard and both rooms of Moses' Tabernacle in the browser. The static build includes the sanctuary, terrain and textures. The browser adds the furnishings, camp and people. All text and fonts ship with the build.
 
 ## Run locally
 
@@ -17,26 +17,27 @@ WebGPU requires a browser that exposes a working adapter on HTTPS or localhost. 
 
 ## Visit the courtyard
 
-Drag the aerial view to move the landscape with your pointer. Click the ground to send the visitor there while keeping the current camera. Select a tent or open Tribes to highlight a group and see which side it occupied. The tribes and nearer camps follow [Numbers 2 and 3](../docs/tabernacle/research/encampment.md). The precise locations and number of tents are illustrative.
+Drag to move the landscape with your pointer. Double-click the ground to send the visitor there. You can move the camera while the visitor walks. Select a tent or open Tribes to highlight a group and see which side it occupied. The tribes and nearer camps follow [Numbers 2 and 3](../docs/tabernacle/research/encampment.md). The precise locations and number of tents are illustrative.
 
-Choose First person to stand at the gate. Walk through the opening with W, then move to one side of the altar to reach the basin. Select an object or press Space to examine it. Click Objects for the full list, including the courtyard perimeter. A shared link can open [the basin directly](http://127.0.0.1:4173/en/tabernacle/?object=bronze-basin).
+Zoom toward the gate or press C to see the visitor up close. Select an object or press Space to examine it. Click Objects for the full list, including the courtyard perimeter. A shared link can open [the basin directly](http://127.0.0.1:4173/en/tabernacle/?object=bronze-basin).
 
-| Action                            | Controls                                                         |
-| --------------------------------- | ---------------------------------------------------------------- |
-| Walk or fly                       | WASD, arrows or touch pad. Hold Shift for faster travel.         |
-| Walk to a point                   | Click or tap reachable ground.                                   |
-| Look around                       | Drag the scene.                                                  |
-| Move with the mouse               | Hold Ctrl and drag, or toggle Move. Pull down to go forward.     |
-| Change distance or field of view  | Scroll or pinch.                                                 |
-| Cycle camera or toggle flight     | C or F. Use Q and E to descend and ascend.                       |
-| Choose a role or occasion         | R or the role button below the title.                            |
-| Open object list, inspect, close  | M, Space, Escape.                                                |
-| Rotate an isolated model          | Drag or use arrow keys. Use the zoom buttons, + or − for detail. |
-| Hide controls or show performance | H or P. Tap to restore hidden controls.                          |
+| Action                            | Controls                                                           |
+| --------------------------------- | ------------------------------------------------------------------ |
+| Pan the camera                    | Drag, WASD, arrows or the touch pad. Hold Shift for faster travel. |
+| Rotate the view                   | Right-drag or twist with two fingers.                              |
+| Zoom                              | Scroll toward a point, pinch, use Q and E or select − and +.       |
+| Walk to a point                   | Double-click or double-tap reachable ground.                       |
+| Center on the visitor             | C or the center button.                                            |
+| Choose a role or occasion         | R or the role button below the title.                              |
+| Open object list, inspect, close  | M, Space, Escape.                                                  |
+| Rotate an isolated model          | Drag or use arrow keys. Use the zoom buttons, + or − for detail.   |
+| Hide controls or show performance | H or P. Tap to restore hidden controls.                            |
 
-On foot, pull down to go forward, push up to step back, and drag sideways to sidestep. In aerial view, Ctrl-drag pans the landscape at the same altitude. The four-arrow **Move** button keeps this mode on until you select it again. You can still click the ground to walk or click an object to inspect it.
+The visitor walks around obstacles. Aim near an opening to help them through the gate, screen or veil. The selected role and preparation determine where they can walk.
 
-The day and night buttons work during inspection. Language changes retain the camera and selected object. Day or night persists when storage is available. Measurements show cubits and approximate meters using 0.45 m per cubit. The reconstruction notes follow the [site plan](../docs/tabernacle/ARCHITECTURE.md) and [object catalog](../docs/tabernacle/OBJECTS.md). Choose a role to try the access rules below. Full ceremonies, the full camp and narration belong to later milestones.
+Choose Automatic, Performance, Balanced or High in the settings. Automatic lowers detail when the browser repeatedly misses the 30 FPS target. The scene runs at 15 FPS when idle. Static inspections redraw when you interact with them.
+
+The day and night buttons work during inspection. Language changes retain the camera and selected object. Your lighting and quality choices persist when storage is available. Measurements show cubits and approximate meters using 0.45 m per cubit. The reconstruction notes follow the [site plan](../docs/tabernacle/ARCHITECTURE.md) and [object catalog](../docs/tabernacle/OBJECTS.md). Choose a role to try the access rules below.
 
 ## Choose a role
 
@@ -53,7 +54,7 @@ Press **R** or select **Observer** below the title. Choose a person and an occas
 
 The nine occasions model access at selected moments. Buttons represent preparation and handoffs. The tent remains assembled during the lessons. Open **Ceremonies** to follow a service. Wrapping and transport remain separate from these scenes. See [the role rules and examples](../docs/tabernacle/ROLES.md).
 
-Changing roles, families or occasions starts a new assignment. **Start over** repeats the current assignment. Shared links retain the role, family and occasion. Each new visit starts with fresh preparation. Object inspection and architectural views let you study any room without moving your character there. Flight leaves the character on the ground and suspends participation.
+Changing roles, families or occasions starts a new assignment. **Start over** repeats the current assignment. Shared links retain the role, family and occasion. Each new visit starts with fresh preparation. Object inspection and architectural views let you study any room without moving your character there.
 
 ## Follow a ceremony
 
@@ -73,9 +74,7 @@ Links preserve the lesson, step and assigned participant. A fresh visit starts t
 
 ## Visit the sanctuary
 
-Open **Sanctuary** above the compass or walk west from the basin. The entrance screen gathers just left of the middle post as you approach from the east. In the [Holy Place](http://127.0.0.1:4173/en/tabernacle/?place=holy-place), turn left to inspect the seven lamps and right to inspect the table. Walk around the incense altar and return to the centerline to pass through the veil. A notice explains historical access. You can explore both rooms as an observer.
-
-Scroll down or pinch inward in either room to raise the camera and pull back for a [wider view](../docs/tabernacle/interior/wide.jpg). Your feet stay in place. Scroll up or spread your fingers to return to eye level.
+Open **Sanctuary** above the compass to frame the [Holy Place](http://127.0.0.1:4173/en/tabernacle/?place=holy-place). The roof and walls facing the camera move out of view as you explore the interior. Scroll down to pull back or scroll up over a furnishing to see it up close. The camera can show both rooms in every role. A notice explains any restriction on the visitor.
 
 In the [Most Holy Place](http://127.0.0.1:4173/en/tabernacle/?place=most-holy-place), select the chest or press Space to examine the [ark](http://127.0.0.1:4173/en/tabernacle/?place=most-holy-place&object=ark-of-the-covenant). Choose **Reveal tablets** to lift the cover out of the inspection view. The ark in the room stays closed. Select the cover itself for a separate view of the cherubim.
 
@@ -83,14 +82,16 @@ The location button now shows the room name. Open it to turn on **Study lighting
 
 ## Build and deploy
 
-`npm run build` compiles strict TypeScript into ES modules with tsc. esbuild bundles those modules and fonts into static assets. Deploy the contents of `dist/` at the domain root with directory indexes enabled. No parent installation, React, Next.js or server runtime is needed.
+`npm run build` compiles strict TypeScript into ES modules with tsc. The build uses `@napi-rs/canvas` to generate WebP textures and packs the sanctuary structures and terrain into a compressed binary file. esbuild bundles the modules and fonts. The browser loads the models and textures alongside the WebGPU renderer. The ceremony stage loads on demand.
+
+The local server caches content-hashed assets for a year and revalidates HTML. Configure equivalent cache headers on hosts that support them. Deploy the contents of `dist/` at the domain root with directory indexes enabled. No parent installation, React, Next.js or server runtime is needed.
 
 For the combined Graphe deployment, the Pages workflow builds the parent site separately and then runs `npm run integrate` here once against its fresh export. This checks for collisions before copying the localized pages and their shared assets. No redirect service is needed.
 
 ## Verify
 
 - `npm test` builds and runs movement tests and browser checks. The browser suite uses a local Chrome installation and software WebGPU for functional coverage. Set `CHANNEL=chromium` after installing Playwright Chromium to use that browser instead.
-- `HARDWARE=1 npm test` runs the same checks with a windowed browser and Vulkan. The tests cover missing WebGPU, denied adapter, rejected device, device loss, direct links, localization, history, blocked storage, touch and camera switching.
-- `npm run benchmark` runs six one-minute trials after warm-up. Use a hardware WebGPU desktop session. It writes local results to `benchmark.json`. FPS and frame intervals reflect animation callbacks. The memory estimate covers resources tracked by Three.js.
+- `HARDWARE=1 npm test` runs the same checks with a windowed browser and Vulkan. The tests cover missing WebGPU, denied adapter, rejected device, device loss, direct links, localization, history, blocked storage, touch, camera movement and role restrictions.
+- `npm run benchmark` opens a hardware WebGPU desktop session and measures seven scenes. It counts frames that request a WebGPU canvas texture. The default is ten seconds per scene after two seconds of warm-up. Use `SECONDS_PER_CASE=60 WARMUP=15 LIGHT=night REPORT=night.json npm run benchmark` for a longer night run. See the [performance comparison](../docs/tabernacle/performance.md) for the method and limitations.
 
 Three.js, Lucide, Fraunces and Outfit ship with license files under `assets/tabernacle/`. Models and material maps are procedural. The background tents suggest a larger encampment. Their locations are illustrative.

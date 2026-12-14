@@ -32,73 +32,6 @@ assert.equal(meters([100, 50, 5], "en"), "≈ 45 × 22.5 × 2.25 m");
 assert.equal(meters([20, 5], "pt"), "≈ 9 × 2,25 m");
 assert.equal(meters([5, 5, 3], "es"), "≈ 2,25 × 2,25 × 1,35 m");
 
-const camera = new PerspectiveCamera(45, 1.6, 0.06, 1400);
-const m = new Movement(new Scene(), camera);
-function walk(seconds, code) {
-  if (code) m.keys.add(code);
-  for (let i = 0; i < seconds * 60; i++) m.update(1 / 60);
-  if (code) m.keys.delete(code);
-}
-m.switch("first");
-walk(10, "KeyW");
-assert.ok(
-  camera.position.x > 26 && camera.position.x < 27,
-  "Gate is passable and altar blocks forward travel",
-);
-const before = camera.position.clone();
-m.switch("fly");
-walk(1, "KeyE");
-m.switch("first");
-assert.ok(
-  before.equals(camera.position),
-  "The feet stay in place while flying",
-);
-m.walkTo(new Vector3(-2, 0, 0));
-walk(16);
-assert.ok(
-  camera.position.distanceTo(new Vector3(-2, 3.52, 0)) < 0.05,
-  "Route around the altar and basin",
-);
-
-m.look((camera.rotation.y - Math.PI / 2) / 0.0024, 0);
-walk(1);
-walk(10, "KeyW");
-assert.ok(
-  camera.position.x >= -9.5 && camera.position.x < -8,
-  "Central post blocks a straight walk into the tent",
-);
-m.walkTo(new Vector3(-14, 0, 0));
-walk(6);
-assert.equal(m.room, "holy-place");
-assert.ok(camera.position.distanceTo(new Vector3(-14, 3.52, 0)) < 0.05);
-m.walkTo(new Vector3(-31.4, 0, 0));
-walk(12);
-assert.equal(m.room, "most-holy-place");
-assert.ok(camera.position.distanceTo(new Vector3(-31.4, 3.52, 0)) < 0.05);
-m.switch("fly");
-walk(2, "KeyE");
-assert(camera.position.y >= 9 && camera.position.y < 10, "Roof stops flight");
-m.switch("first");
-m.walkTo(new Vector3(-6, 0, 0));
-walk(16);
-assert.equal(m.room, "courtyard");
-assert.ok(camera.position.distanceTo(new Vector3(-6, 3.52, 0)) < 0.05);
-m.visit("holy-place");
-walk(10, "KeyW");
-assert.ok(
-  camera.position.x >= -25.65 && camera.position.x < -25,
-  "Incense altar blocks travel",
-);
-m.visit("most-holy-place");
-walk(3, "KeyW");
-assert.ok(
-  camera.position.z >= 1.45 && camera.position.z < 1.55,
-  "Ark blocks travel",
-);
-m.visit("courtyard");
-assert.equal(m.mode, "fly");
-console.log("Movement and collision checks passed");
-
 process.env.PORT = "0";
 const { server } = await import("./serve.mjs");
 await once(server, "listening");
@@ -255,35 +188,32 @@ try {
       x - 20,
     beforeDrag.x,
   );
-  assert.equal(await button(p, "fly").getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await p
+      .locator(
+        '[data-action="fly"],[data-action="first"],[data-action="third"],[data-action="drag-move"]',
+      )
+      .count(),
+    0,
+  );
+  await click("quality");
+  await click("quality-performance");
+  await click("quality");
+  assert.equal(
+    await button(p, "quality-performance").getAttribute("aria-pressed"),
+    "true",
+  );
+  await click("quality-automatic");
   await click("reset");
-  await click("first");
-  await p.keyboard.press("Space");
+  await click("east-gate", "#pins");
   assert.equal(
     await p.locator("aside h2").innerText(),
     catalog["east-gate"].name.es,
   );
   await p.keyboard.press("Escape");
-  // The screen itself responds to hover and selection, even away from a marker.
-  await p.mouse.move(190, 310);
-  await p.waitForSelector("#hover:not([hidden])");
-  assert.equal(
-    await p.locator("#hover").innerText(),
-    catalog["east-gate"].name.es,
-  );
-  await p.mouse.click(190, 310);
-  assert.equal(
-    await p.locator("aside h2").innerText(),
-    catalog["east-gate"].name.es,
-  );
-  await click("close");
-  await p.keyboard.press("f");
-  assert.equal(await button(p, "fly").getAttribute("aria-pressed"), "true");
   await p.keyboard.press("c");
-  await p.keyboard.press("c");
-  assert.equal(await button(p, "third").getAttribute("aria-pressed"), "true");
   await p.keyboard.down("w");
-  await p.waitForTimeout(400);
+  await p.waitForTimeout(250);
   await p.keyboard.up("w");
   await p.keyboard.press("Space");
   await p.waitForSelector("aside h2");
@@ -315,62 +245,28 @@ try {
   const lamp = button(p, "lampstand", "#pins");
   const firstPosition = await lamp.boundingBox();
   const bearing = await p.locator("#compass").innerText();
-  const dragFrom = async (x, y, dy) => {
-    await p.mouse.move(x, y);
-    await p.mouse.down();
-    await p.mouse.move(x, y + dy, { steps: 5 });
-    await p.mouse.up();
-  };
+  const mx0 = firstPosition.x + 22,
+    my0 = firstPosition.y + 22;
   const lampX = async () => (await lamp.boundingBox()).x;
-  // Zooming out brings the lamp toward the center of the wider frame.
-  await p.mouse.move(490, 385);
-  await p.mouse.wheel(0, 120);
-  await p.waitForFunction(
-    x =>
-      document
-        .querySelector('#pins [data-action="lampstand"]')
-        .getBoundingClientRect().x >
-      x + 10,
-    firstPosition.x,
-  );
-  await p.mouse.wheel(0, -120);
-  await p.waitForFunction(
-    x =>
-      Math.abs(
-        document
-          .querySelector('#pins [data-action="lampstand"]')
-          .getBoundingClientRect().x - x,
-      ) < 2,
-    firstPosition.x,
-  );
-  assert.equal(await p.locator("#compass").innerText(), bearing);
-  // A pull can start on a marker without inspecting it or rotating the view.
-  await p.keyboard.down("Control");
-  await dragFrom(firstPosition.x + 22, firstPosition.y + 22, 90);
-  await p.keyboard.up("Control");
-  await p.waitForFunction(
-    x =>
-      document
-        .querySelector('#pins [data-action="lampstand"]')
-        .getBoundingClientRect().x <
-      x - 25,
-    firstPosition.x,
+  await p.mouse.move(mx0, my0);
+  await p.mouse.down();
+  await p.mouse.move(mx0 - 70, my0, { steps: 4 });
+  await p.mouse.up();
+  await p.waitForTimeout(160);
+  assert(
+    (await lampX()) < firstPosition.x - 48,
+    "Left drag must move the lamp left indoors",
   );
   assert(await p.locator("aside").isHidden());
   assert.equal(await p.locator("#compass").innerText(), bearing);
-  await click("drag-move");
-  await dragFrom(510, 360, -90);
-  await p.waitForFunction(
-    x =>
-      Math.abs(
-        document
-          .querySelector('#pins [data-action="lampstand"]')
-          .getBoundingClientRect().x - x,
-      ) < 2,
-    firstPosition.x,
-  );
-  assert(Math.abs((await lampX()) - firstPosition.x) < 2);
-  await click("drag-move");
+  await p.mouse.move(470, 340);
+  await p.mouse.down({ button: "right" });
+  await p.mouse.move(540, 340, { steps: 3 });
+  await p.mouse.up({ button: "right" });
+  await p.waitForTimeout(150);
+  assert.notEqual(await p.locator("#compass").innerText(), bearing);
+  await visit("holy-place");
+  await p.waitForTimeout(150);
   // Stationary jitter should still count as one click.
   const mx = firstPosition.x + 22,
     my = firstPosition.y + 22;
@@ -413,6 +309,14 @@ try {
     await button(p, "places").getAttribute("aria-label"),
     ui["holy-place"].pt,
   );
+  await p.setViewportSize({ width: 1920, height: 1080 });
+  const title = await p.locator("#brand").boundingBox();
+  const roleButton = await button(p, "roles").boundingBox();
+  assert(
+    roleButton.y - (title.y + title.height) >= 15,
+    "Space beneath the title",
+  );
+  await p.setViewportSize({ width: 980, height: 620 });
   await click("places");
   await click("light");
   await click("places");
@@ -476,11 +380,27 @@ try {
   const roleURL = () => new URL(p.url()).searchParams;
   await pickRole("priest");
   assert.equal(roleURL().get("role"), "priest");
-  assert.equal(roleURL().get("place"), null);
-  assert((await readNotice()).includes("exterior"));
+  assert.equal(roleURL().get("place"), "most-holy-place");
   await click("places");
   await click("holy-place", "#popup");
   assert((await readNotice()).includes("30:17"));
+  await click("go-basin");
+  await button(p, "act-wash").waitFor();
+  // Aim at clear ground beyond the basin's four-cubit action radius.
+  const basinView = new Movement(new Scene(), projection);
+  basinView.station("basin");
+  for (let i = 0; i < 30; i++) basinView.update(1 / 30);
+  const ground = new Vector3(10, 0, -3).project(projection);
+  const gx = (1 + ground.x) * 490,
+    gy = (1 - ground.y) * 310;
+  await p.mouse.click(gx, gy);
+  await p.waitForTimeout(500);
+  assert(
+    await button(p, "act-wash").isVisible(),
+    "A single click leaves the visitor at the basin",
+  );
+  await p.mouse.dblclick(gx, gy);
+  await button(p, "go-basin").waitFor();
   await click("go-basin");
   await click("act-wash");
   await click("holy-place", "#notice");
@@ -488,11 +408,14 @@ try {
   await click("places");
   await click("most-holy-place", "#popup");
   await click("night");
-  assert.equal(roleURL().get("place"), "holy-place");
+  assert.equal(roleURL().get("place"), "most-holy-place");
   assert((await readNotice()).includes("16:2"));
   await pickRole("high-priest", "atonement");
   assert((await readNotice()).includes("16:4"));
-  await click("go-basin");
+  assert(
+    await button(p, "act-bathe").isVisible(),
+    "The character stayed beside the basin while the camera explored",
+  );
   await click("act-bathe");
   await click("act-dress");
   await click("go-entrance");
@@ -508,8 +431,8 @@ try {
   await p.waitForSelector("#roles button");
   assert.equal(
     roleURL().get("place"),
-    null,
-    "A URL cannot restore completed preparation",
+    "most-holy-place",
+    "The link restores the camera only",
   );
   await p.goto(
     base +
@@ -522,7 +445,7 @@ try {
     catalog["ark-of-the-covenant"].name.en,
   );
   await click("close");
-  assert.equal(roleURL().get("place"), null);
+  assert.equal(roleURL().get("place"), "most-holy-place");
   assert.equal(roleURL().get("role"), "israelite");
   await click("as-observer", "#notice");
   await visit("plan");

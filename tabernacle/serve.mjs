@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 const root = resolve("dist");
 const types = {
+  ".webp": "image/webp",
   ".js": "text/javascript",
   ".css": "text/css",
   ".woff2": "font/woff2",
@@ -29,6 +30,11 @@ export const server = createServer(async (req, res) => {
     const file = await readFile(path);
     res
       .writeHead(200, {
+        "Cache-Control": /-[a-zA-Z0-9]{8,16}\.(js|css|woff2|webp|bin)$/.test(
+          path,
+        )
+          ? "public, max-age=31536000, immutable"
+          : "no-cache",
         "Content-Type": types[extname(path)] || "application/octet-stream",
       })
       .end(file);

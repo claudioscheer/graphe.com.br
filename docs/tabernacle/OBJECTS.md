@@ -43,3 +43,11 @@ Hover or keyboard focus shows the localized name. Click, tap or press Space to i
 Opening `/en/tabernacle?object=ark-of-the-covenant` shows its study view. The character stays outside any restricted space. Switching languages keeps the object, selected part, view angle and ceremony step. Closing inspection restores the previous view, location, focus and playback state.
 
 Check all three routes for the [bronze basin example](research/furnishings.md). The explanation of its unknown size should be as easy to find as the description of its purpose.
+
+### Access to the bronze altar
+
+[Exodus 27:1–8](https://bible.usccb.org/bible/exodus/27) gives the altar’s dimensions and describes poles for carrying it. The courtyard shows the altar in service. The isolated object view shows the poles in their rings.
+
+[Exodus 20:26](https://bible.usccb.org/bible/exodus/20) rules out steps. [Rashi on Exodus 27:5](https://www.chabad.org/library/bible_cdo/aid/9888/jewish/Chapter-27.htm) describes a smooth ramp on the south and gives a length of ten cubits for the reading in which the altar stands three cubits high. The model measures those ten cubits along the incline. Its width and packed earth are illustrative.
+
+In [Leviticus 1:7–9](https://bible.usccb.org/bible/leviticus/1), the priests arrange the portions on the wood. The lesson shows the last portion going onto the fire. In [Leviticus 9:22–24](https://bible.usccb.org/bible/leviticus/9), Aaron has already come down by the time the fire consumes the burnt offering and fat. The number and shapes of the pieces are illustrative.

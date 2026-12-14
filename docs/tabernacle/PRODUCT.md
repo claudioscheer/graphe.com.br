@@ -27,18 +27,20 @@ The tour moves from the tribal camps to the Levites, the east gate, bronze altar
 
 | Input                    | Effect                                                                      |
 | ------------------------ | --------------------------------------------------------------------------- |
-| W A S D or arrows, Shift | Walk relative to the view, hold Shift for a faster walk                     |
-| Mouse, wheel             | Look or orbit and adjust zoom within sensible limits                        |
-| C                        | Cycle first person, third person and aerial camera                          |
-| F, then Q or E           | Toggle free flight, descend or ascend                                       |
+| WASD or arrows, Shift | Pan relative to the view. Hold Shift to move faster. |
+| Left drag, right drag | Pan with the pointer or rotate around the point in view. |
+| One or two fingers | Drag to pan, twist to rotate, pinch to zoom. |
+| Wheel, Q or E | Zoom toward the pointer with the wheel or change distance with the keys. |
+| Double-click or double-tap | Send the visitor to reachable ground. |
+| C | Center the view on the visitor. |
 | Space                    | Inspect the nearest visible focused object                                  |
-| M, R                     | Open the oriented camp map or role selector                                 |
+| M, R                     | Open the object list or role selector                                 |
 | H                        | Hide or restore the interface for a clean view                              |
 | Escape                   | Close the topmost panel, restore hidden controls or release pointer capture |
 
-Show a dressed person in third person. Keep feet on the ground through transitions. Flight leaves the person at the last legal position. Label the aerial perspective as observation. Returning to walking restores that position and camera heading. A study camera cannot perform priestly duties. Recheck permissions after a role or scenario change and explain any relocation.
+Keep one exploration camera across the camp, courtyard and both rooms. Hide the roof and nearby walls when they would block the interior. Explain restrictions even when a visitor is studying a room from outside. Moving the camera leaves the visitor on their route. Only the visitor’s actual position and preparation can authorize a duty. Recheck permissions after a role or scenario change and explain any relocation.
 
-Pointer hover, keyboard focus or aiming while walking shows a short name and action. Click, tap or Space opens inspection. Pause movement, release the pointer and restore focus on close. Respect normal keyboard behavior in controls. Provide click-to-walk on reachable ground, drag to look, on-screen movement and camera controls, and a searchable object list. All input methods share the same collision and access checks.
+Pointer hover, keyboard focus or aiming while walking shows a short name and action. Click, tap or Space opens inspection. Pause movement, release the pointer and restore focus on close. Respect normal keyboard behavior in controls. Provide on-screen camera controls and a searchable object list. All input methods share the same collision and access checks.
 
 Major objects open an orbiting model with zoom, isolated parts, internal views and an exploded view where useful. Small parts open a concise panel. Show dimensions, material, purpose, construction, people, Scripture and uncertainty. Expand Hebrew, alternatives and Christian connections on request. See [object records](OBJECTS.md).
 

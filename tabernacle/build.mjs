@@ -1,3 +1,4 @@
+import { bake } from "./bake.mjs";
 import { build } from "esbuild";
 import { mkdir, rm, readFile, writeFile, copyFile } from "node:fs/promises";
 import { routes, ui } from "./.emit/text.js";
@@ -7,6 +8,7 @@ await mkdir(dir, { recursive: true });
 const { metafile } = await build({
   entryPoints: [".emit/main.js", "src/style.css"],
   bundle: true,
+  define: { __SCENE__: JSON.stringify(await bake(dir)) },
   format: "esm",
   splitting: true,
   outdir: dir,

@@ -2,7 +2,7 @@ import { Check, RotateCcw, Eye, LockKeyhole, ArrowRight, X } from "lucide";
 import { btn, icon } from "./buttons.js";
 import { words, guidance, lesson } from "./role-text.js";
 import { names } from "./camps.js";
-import { roles, families, occasions } from "./access.js";
+import { roles, families, occasions } from "./choices.js";
 import { ui, catalog, type Lang } from "./text.js";
 import type { Movement } from "./movement.js";
 
@@ -12,8 +12,7 @@ function roleActions(m: Movement, lang: Lang) {
   const { task, station } = a;
   const next = (key: string, caption: string) =>
     btn(key, caption, ArrowRight, caption);
-  if (m.mode === "fly") return next("resume", w("walk"));
-  if (m.denial === "veil" && a.choice.role === "high-priest")
+  if (m.restricted === "veil" && a.choice.role === "high-priest")
     return next("scene-atonement", w("atonement"));
   if (task && station) {
     if (a.canAct(m.feet)) return next("act-" + task, w(task));
@@ -123,7 +122,7 @@ export function rolePanel(m: Movement, lang: Lang) {
 export function roleNotice(m: Movement, lang: Lang) {
   const w = (key: keyof typeof words) => words[key][lang];
   const a = m.access;
-  const explaining = m.denial;
+  const explaining = m.restricted;
   const text = guidance(explaining ?? lesson(a), lang);
   const next = roleActions(m, lang);
   const observe = explaining
@@ -136,7 +135,6 @@ export function roleNotice(m: Movement, lang: Lang) {
       : a.accepted
         ? w("accepted") + " "
         : "") +
-    (m.mode === "fly" ? w("aerial") + " · " : "") +
     text.reference +
     "</strong> " +
     text.text +

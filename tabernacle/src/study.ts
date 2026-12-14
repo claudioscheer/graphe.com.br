@@ -45,6 +45,9 @@ export class Study {
     this.scene.add(key, new T.HemisphereLight(0xfff1d4, 0xc0a377, 1.6));
     for (const id of ids.filter(studyPlace)) {
       const group = objects[id].clone();
+      group.visible = true;
+      for (const part of group.children)
+        if (part.userData.section) part.visible = true;
       this.scene.add(group);
       this.models.push(group);
     }

@@ -22,10 +22,6 @@ const travel = (x, z) => {
 };
 const choose = (role, occasion = "ordinary", family = "kohath") =>
   m.choose({ role, occasion, family });
-const start = () => {
-  m.reset();
-  m.switch("first");
-};
 const checkSafe = () =>
   assert(
     !m.access.restrictions().some(r => r.box.containsPoint(m.feet)),
@@ -45,25 +41,30 @@ for (const role of roles) {
       }
     }
     choose("observer");
-    m.visit("most-holy-place");
+    travel(-32, 0);
     choose(role, occasion);
     checkSafe();
     for (const place of ["holy-place", "most-holy-place"]) {
       const before = m.feet.clone();
       m.visit(place);
+      tick(60);
+      assert(m.feet.equals(before));
+      assert.equal(m.room, place);
+      assert.equal(m.restricted, a.denied(place));
       if (a.denied(place)) {
+        travel(place === "holy-place" ? -14 : -32, 0);
         assert(m.feet.equals(before));
         assert.equal(m.denial, a.denied(place));
-      } else assert.equal(m.room, place);
+        m.visit(place);
+      }
     }
   }
 }
+choose("observer");
+travel(60, 0);
 choose("israelite");
-start();
-m.keys.add("KeyW");
-tick(1100);
-m.stop();
-assert(m.feet.x > 28 && m.feet.x < 28.2);
+travel(27, 0);
+assert.equal(m.feet.x, 60);
 assert.equal(m.denial, "priestOnly");
 travel(-6, 1.25);
 assert(
@@ -76,46 +77,34 @@ const spot = m.feet.clone();
 travel(-14, 1);
 assert(m.feet.equals(spot));
 assert.equal(m.denial, "offering");
-m.translate(0, 1200);
-tick();
-assert(m.feet.x >= -9.1);
-assert.equal(m.denial, "offering");
 const last = m.feet.clone();
 choose("observer");
 assert(m.feet.equals(last));
-m.visit("most-holy-place");
+travel(-32, 0);
 choose("priest");
 assert(m.relocated);
-assert.equal(m.room, "courtyard");
 assert(!m.act("wash"));
 m.visit("holy-place");
-assert.equal(m.denial, "wash");
+tick(60);
+assert.equal(m.restricted, "wash");
 m.station("basin");
-m.switch("fly");
-assert(!m.act("wash"));
-m.switch("third");
+tick(60);
 assert(m.act("wash"));
-m.visit("holy-place");
-assert.equal(m.room, "holy-place");
+travel(-28.8, 0);
+assert(m.feet.x === -28.8);
 m.visit("most-holy-place");
-assert.equal(m.denial, "veil");
-m.walkTo(new Vector3(-28.8, 0, 0));
-tick(900);
-m.switch("fly");
-m.translate(0, 800);
-tick();
-assert(m.observer.x >= -29.2, "Flight cannot cross the veil");
-assert.equal(m.denial, "veil");
-m.switch("first");
-assert.equal(m.room, "holy-place");
+tick(60);
+assert.equal(m.restricted, "veil");
+travel(-32, 0);
+assert(m.feet.x === -28.8);
 choose("priest", "atonement");
 assert.equal(m.denial, "exclusive");
-assert.equal(m.room, "courtyard");
+checkSafe();
 choose("high-priest");
 m.station("basin");
 assert(m.act("wash"));
 m.visit("most-holy-place");
-assert.equal(m.denial, "veil");
+assert.equal(m.restricted, "veil");
 choose("high-priest", "atonement");
 assert(!m.access.washed);
 assert(!m.act("incense"));
@@ -124,39 +113,45 @@ assert(m.act("bathe"));
 assert(m.act("dress"));
 assert.equal(m.access.outfit, "linen");
 m.visit("most-holy-place");
-assert.equal(m.denial, "prepare");
+assert.equal(m.restricted, "prepare");
 m.station("entrance");
 assert(m.act("incense"));
 m.visit("most-holy-place");
+tick(60);
+travel(-32, 0);
+assert.equal(m.feet.x, -32);
 assert.equal(m.room, "most-holy-place");
 choose("high-priest", "ordinary");
-assert.equal(m.room, "courtyard");
+checkSafe();
 assert.equal(m.access.outfit, "high-priest");
 choose("moses", "assembly");
 m.visit("most-holy-place");
+tick(60);
+travel(-32, 0);
+assert.equal(m.feet.x, -32);
 assert.equal(m.room, "most-holy-place");
 choose("moses", "cloud");
 assert(m.relocated);
 m.visit("holy-place");
-assert.equal(m.denial, "cloudLimit");
+assert.equal(m.restricted, "cloudLimit");
 choose("moses", "meeting");
 m.visit("holy-place");
 assert.equal(m.room, "holy-place");
 m.visit("most-holy-place");
-assert.equal(m.denial, "meetingLimit");
+assert.equal(m.restricted, "meetingLimit");
 for (const family of families) {
   choose("levite", "wrapping", family);
   assert(!m.act("accept"));
   m.visit("holy-place");
-  assert.equal(m.denial, family === "kohath" ? "wait" : "campLimit");
+  assert.equal(m.restricted, family === "kohath" ? "wait" : "campLimit");
   choose("levite", "loads", family);
   assert.equal(lesson(m.access), family);
   m.station("load");
   assert(m.act("accept"));
   assert(!m.act("accept"));
   m.visit("most-holy-place");
-  assert.equal(m.room, "courtyard");
+  checkSafe();
 }
 console.log(
-  "All role and occasion combinations, routes, flight, preparation and assignments passed",
+  "All role and occasion combinations, routes, independent observation, preparation and assignments passed",
 );

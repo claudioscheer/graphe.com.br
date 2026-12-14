@@ -82,8 +82,6 @@ export const words = {
     "Você voltou para fora da tenda.",
     "Has vuelto al exterior de la tienda.",
   ),
-  aerial: t("Aerial observation", "Observação aérea", "Observación aérea"),
-  walk: t("Resume walking", "Voltar a andar", "Volver a caminar"),
   inspect: t("Study only", "Apenas estudo", "Solo estudio"),
   rule: t(
     "Routes, clothing details and distances are reconstructed. Changing the role or occasion resets preparation.",

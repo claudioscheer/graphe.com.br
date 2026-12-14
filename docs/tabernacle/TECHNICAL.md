@@ -45,18 +45,18 @@ The [Three.js rendering guide](https://threejs.org/manual/pages/webgpurenderer) 
 | World      | Coordinate transforms, structures, terrain, collision, zones   | Check cardinal directions, gate width and relative placements |
 | Simulation | Role, duty, scenario, prerequisites and ceremony step          | Replay permitted and denied transitions without a GPU         |
 | Input      | Keyboard, pointer, touch and focus                             | Opening a dialog stops walking and clears held keys           |
-| Camera     | Walking, following, flight, restored ground pose               | Flight cannot move the participant                            |
+| Camera     | Pan, orbit, zoom and framing a destination               | Camera movement preserves the participant’s route                            |
 | Rendering  | WebGPU, TSL materials, animation and resource disposal         | Compare fixed day, night and study views                      |
 | Interface  | Native controls, history, translations, storage and audio      | Swap locales mid-step with the same scene instance            |
 
 Keep one authoritative session in memory. Use stable object and step IDs independent of language. Store versioned preferences in localStorage. Validate restored values and reapply access checks. Use history.pushState for same-origin language changes and handle popstate. Do not construct a second GPU scene when translations change.
 
-Advance movement and collision at a fixed simulation step with a bounded catch-up interval. Render at display cadence. Suspend drawing and clear held keys on document hide. Resume without jumping time or replaying actions. Keep ceremony progression separate from sky time and environmental animation.
+Advance routes and camera motion with elapsed time capped at 100 ms. Schedule frames against the display timeline at 30 FPS during movement and 15 FPS when idle. Redraw still inspections on demand. Suspend drawing and clear held keys on document hide. Resume without jumping time or replaying actions. Keep ceremony progression separate from sky time and environmental animation.
 
 ## Cost controls
 
-Instance repeated posts, tents and stones. Cull distant objects and use simpler meshes at distance. Prioritize the east gate and courtyard. Stream close inspection models, narration and selected ceremony assets on demand. Use GLB, KTX2 mipmaps, content hashes and a bounded cache. Release unused GPU resources when changing scenarios.
+Build the terrain, sanctuary structures and surface maps once per release. Store mesh attributes and indices losslessly in a compressed binary file. Use content hashes for that file, the WebP textures and client bundles. Load the ceremony stage on demand. Reuse shadow maps until a caster, cutaway or relevant setting changes. Cull the distant camp in enclosed views and limit rock instances at lower detail.
 
-High, Balanced and Performance presets vary render scale, shadow resolution, distant detail, particles and postprocessing. Adapt gradually based on sustained frame time. Keep user overrides, geometry ratios, accessible routes, evidence panels and translations intact. Show FPS, frame times, draw calls, triangles and estimated resource sizes in an optional developer panel. Label estimates because they do not measure total GPU memory.
+Automatic, High, Balanced and Performance presets control render scale, shadow resolution and distant detail. Automatic adjusts after sustained frame misses and waits for recovery before raising detail. Keep user overrides, geometry ratios, accessible routes, evidence panels and translations intact. Show FPS, frame times, draw calls, triangles and estimated resource sizes in an optional developer panel. Label estimates because they do not measure total GPU memory.
 
 See [acceptance tests](ROADMAP.md) for the benchmark procedure.

@@ -1,3 +1,5 @@
+import { loadAssets } from "./assets.js";
+import { FrameClock, presets } from "./quality.js";
 import {
   roles,
   families,
@@ -5,7 +7,7 @@ import {
   readChoice,
   writeChoice,
   type Choice,
-} from "./access.js";
+} from "./choices.js";
 import { words, roleName } from "./role-text.js";
 import { btn, icon } from "./buttons.js";
 import { rolePanel, roleNotice } from "./role-panel.js";
@@ -21,17 +23,15 @@ import {
   Sun,
   Moon,
   DoorOpen,
-  LockKeyhole,
+  SlidersHorizontal,
   Users,
   Globe,
   ChevronDown,
-  Move,
   Maximize,
   Minimize,
   RotateCcw,
   Eye,
   PersonStanding,
-  Bird,
   Tent,
   BookOpen,
   Keyboard,
@@ -77,8 +77,6 @@ const canvas = $<HTMLCanvasElement>("canvas"),
   metrics = $("#metrics"),
   touch = $("#touch");
 const languages = { pt: "Português", en: "English", es: "Español" };
-const modes = ["fly", "first", "third"] as const;
-const icons = { fly: Bird, first: Eye, third: PersonStanding };
 const locale = () =>
   location.pathname.startsWith("/pt/")
     ? "pt"
@@ -89,7 +87,6 @@ let lang: Lang = locale(),
   view: View | undefined,
   failure: Label | undefined,
   showPins = true,
-  moveByDrag = false,
   popup = "",
   hidden = false;
 let activeCamp: CampId = "judah";
@@ -199,7 +196,7 @@ let renderedPlace = "";
 function locationInfo() {
   if (!view || view.selected || player.run) return;
   const place = view.place;
-  // Keep a link to the current room after walking across a threshold.
+  // Keep a link to the current room when panning across a threshold.
   // Back and Forward should still follow explicit menu selections.
   if (place !== destination) {
     destination = place;
@@ -217,8 +214,7 @@ function locationInfo() {
     place,
     approaching,
     veil,
-    m.mode,
-    m.denial,
+    m.restricted,
     m.relocated,
     a.task,
     a.canAct(m.feet),
@@ -303,12 +299,7 @@ function placeMenu() {
     btn(
       place,
       t(place),
-      view?.place === place
-        ? Check
-        : (place === "holy-place" || place === "most-holy-place") &&
-            view?.movement.access.denied(place)
-          ? LockKeyhole
-          : undefined,
+      view?.place === place ? Check : undefined,
       t(place),
       view?.place === place,
     );
@@ -445,24 +436,17 @@ function overlay() {
       ) +
       btn("camps", t("camps"), Tent, "<span>" + t("camps") + "</span>") +
       "</div>" +
-      pieces(
-        modes.map(mode =>
-          btn(
-            mode,
-            t(mode),
-            icons[mode],
-            "<span>" + t(mode) + "</span>",
-            mode === view!.movement.mode,
-          ),
-        ),
-      ) +
+      pieces([
+        btn("out", t("zoom") + " −", Minus),
+        btn("center", t("center"), PersonStanding),
+        btn("in", t("zoom") + " +", Plus),
+      ]) +
       '<div class="end">' +
       btn(
-        "drag-move",
-        t("dragMove"),
-        Move,
-        "<span>" + t("move") + "</span>",
-        moveByDrag,
+        "quality",
+        t("quality"),
+        SlidersHorizontal,
+        "<span>" + t("quality") + "</span>",
       ) +
       btn("reset", t("reset"), RotateCcw) +
       btn(
@@ -473,19 +457,14 @@ function overlay() {
       ) +
       "</div>";
   }
-  canvas.classList.toggle("move", moveByDrag && !id && !view.section);
   touch.hidden = !!id || !!view.section;
   touch.innerHTML = [
     ["KeyW", ArrowUp],
     ["KeyA", ArrowLeft],
     ["KeyS", ArrowDown],
     ["KeyD", ArrowRight],
-    ...(view.movement.mode === "fly"
-      ? [
-          ["KeyQ", Minus],
-          ["KeyE", Plus],
-        ]
-      : []),
+    ["KeyQ", Minus],
+    ["KeyE", Plus],
   ]
     .map(([code, img]) =>
       btn(
@@ -591,8 +570,27 @@ function menu(key = "") {
   pop.className = popup;
   const trigger = $('[data-action="' + popup + '"]');
   trigger.setAttribute("aria-expanded", "true");
-  if (popup === "ceremonies") {
+  if (popup === "quality" && view) {
+    pop.innerHTML =
+      '<div class="rail"><h2>' +
+      t("quality") +
+      "</h2>" +
+      btn("dismiss", t("close"), X) +
+      "</div>" +
+      presets
+        .map(p =>
+          btn(
+            "quality-" + p,
+            t(p),
+            view!.quality.preset === p ? Check : undefined,
+            t(p),
+            view!.quality.preset === p,
+          ),
+        )
+        .join("");
+  } else if (popup === "ceremonies") {
     pop.innerHTML = player.menu(lang);
+    void view?.prepareStage().catch(console.error);
     pop.scrollTop = 0;
   } else if (popup === "roles" && view) {
     pop.innerHTML = rolePanel(view.movement, lang);
@@ -637,13 +635,11 @@ function menu(key = "") {
             [
               ["move", "W A S D"],
               ["run", "Shift"],
-              ["look", t("drag")],
-              ["dragMove", "Ctrl + " + t("drag")],
-              ["zoom", t("wheel")],
+              ["drag", t("move")],
+              ["orbit", t("rightDrag")],
+              ["zoom", t("wheel") + " · Q E"],
               ["inspect", "Space"],
-              ["switch", "C"],
-              ["fly", "F"],
-              ["flyUp", "Q E"],
+              ["center", "C"],
               ["objects", "M"],
               ["roleKey", "R"],
               ["hide", "H"],
@@ -682,8 +678,18 @@ function inspect(id?: Id, historyChange = true) {
       : canvas;
   focus?.focus();
 }
-function beginLesson(participant?: string, index = 0, push = true) {
+let lessonRequest = 0;
+async function beginLesson(participant?: string, index = 0, push = true) {
   if (!view) return;
+  const request = ++lessonRequest;
+  try {
+    await view.prepareStage();
+  } catch (error) {
+    console.error(error);
+    fail("failed");
+    return;
+  }
+  if (request !== lessonRequest || !view) return;
   if (!player.run) priorNight = view.night;
   view.night = player.lesson.id === "evening";
   view.play(player.start(participant, index));
@@ -705,6 +711,7 @@ function endLesson() {
 }
 let initializedRole = false;
 function restore() {
+  lessonRequest++;
   lang = locale();
   const params = new URLSearchParams(location.search);
   if (view && !initializedRole) {
@@ -771,8 +778,9 @@ function dispatch(action: string) {
   ) {
     const who = action === "participate" ? player.participant : undefined;
     menu();
-    beginLesson(who);
-    if (action === "transcript") player.command("read-lesson");
+    void beginLesson(who).then(() => {
+      if (action === "transcript" && player.run) player.command("read-lesson");
+    });
     return;
   }
   if (
@@ -808,13 +816,11 @@ function dispatch(action: string) {
     if (!view.selected && !view.section) {
       const { task, station } = m.access;
       if (
-        action === "resume" ||
         (task && action === "act-" + task) ||
         (station && action === "go-" + station)
       ) {
         menu();
-        if (action === "resume") m.switch(m.lastWalk);
-        else if (task && action === "act-" + task) m.act(task);
+        if (task && action === "act-" + task) m.act(task);
         else if (station) m.station(station);
         renderedPlace = "";
         draw();
@@ -835,6 +841,7 @@ function dispatch(action: string) {
   if (
     action === "ceremonies" ||
     action === "language" ||
+    action === "quality" ||
     action === "places" ||
     action === "roles" ||
     action === "controls" ||
@@ -876,13 +883,17 @@ function dispatch(action: string) {
     );
     return;
   }
-  if (action === "drag-move") {
-    moveByDrag = !moveByDrag;
-    canvas.classList.toggle("move", moveByDrag);
-    $('[data-action="drag-move"]').setAttribute(
-      "aria-pressed",
-      String(moveByDrag),
-    );
+  const preset = presets.find(p => "quality-" + p === action);
+  if (preset) {
+    view.setQuality(preset);
+    try {
+      localStorage.setItem("graphe.tabernacle.quality", preset);
+    } catch {}
+    canvas.focus();
+    return;
+  }
+  if (action === "center") {
+    view.movement.center();
     canvas.focus();
     return;
   }
@@ -900,10 +911,6 @@ function dispatch(action: string) {
     return;
   }
   if (ids.includes(action as Id)) return inspect(action as Id);
-  if (modes.includes(action as (typeof modes)[number])) {
-    view.movement.switch(action as (typeof modes)[number]);
-    canvas.focus();
-  }
   if (action === "reset") return visit("courtyard");
   if (action === "pins") {
     showPins = !showPins;
@@ -1084,10 +1091,10 @@ window.addEventListener("keydown", e => {
   }
   const m = view.movement;
   if (/^(Key[WASDQE]|Arrow)/.test(e.code) && !view.selected) canvas.focus();
-  if (e.code === "KeyC" && !e.repeat)
-    dispatch(modes[(modes.indexOf(m.mode) + 1) % 3]);
-  if (e.code === "KeyF" && !e.repeat)
-    dispatch(m.mode === "fly" ? m.lastWalk : "fly");
+  if (e.code === "KeyC" && !e.repeat) return dispatch("center");
+  if (e.key === "+" || e.key === "-")
+    return view.zoom(e.key === "+" ? -150 : 150);
+  if (!/^(Key[WASDQE]|Arrow|Shift)/.test(e.code)) return;
   if (e.code.startsWith("Arrow")) e.preventDefault();
   m.keys.add(e.code);
 });
@@ -1117,7 +1124,7 @@ touch.addEventListener("pointerdown", e => {
 type Pointer = {
   x: number;
   y: number;
-  travel: boolean;
+  orbit: boolean;
   dragging: boolean;
   pin?: Id;
 };
@@ -1125,31 +1132,32 @@ const pointers = new Map<number, Pointer>();
 let previousHover = 0;
 
 function startPointer(e: PointerEvent) {
-  if (!view || e.button !== 0 || (popup && popup !== "camps")) return;
+  if (
+    !view ||
+    (e.button !== 0 && e.button !== 2) ||
+    (popup && popup !== "camps")
+  )
+    return;
   const pin = (e.target as Element).closest<HTMLButtonElement>("#pins button")
     ?.dataset.action as Id | undefined;
   canvas.focus();
   hideTip();
   canvas.setPointerCapture(e.pointerId);
-  // Lock the operation for this gesture, even if Ctrl is released first.
-  const travel =
-    !player.run && !view.selected && !view.section && (moveByDrag || e.ctrlKey);
+  const orbit = e.button === 2;
   const pinch = pointers.size > 0;
   if (pinch) for (const pointer of pointers.values()) pointer.dragging = true;
   pointers.set(e.pointerId, {
     x: e.clientX,
     y: e.clientY,
-    travel,
+    orbit,
     dragging: pinch,
     pin,
   });
 }
 canvas.onpointerdown = startPointer;
 pins.onpointerdown = startPointer;
-canvas.oncontextmenu = e => {
-  if (e.ctrlKey) e.preventDefault();
-};
-
+canvas.oncontextmenu = pins.oncontextmenu = e => e.preventDefault();
+let tap: { x: number; y: number; time: number } | undefined;
 function dragPointer(p: Pointer, x: number, y: number) {
   if (!view) return;
   const other = [...pointers.values()].find(k => k !== p);
@@ -1165,12 +1173,19 @@ function dragPointer(p: Pointer, x: number, y: number) {
     dy *= fraction;
   }
   if (other) {
+    const angle =
+      Math.atan2(y - other.y, x - other.x) -
+      Math.atan2(p.y - other.y, p.x - other.x);
+    view.look(Math.atan2(Math.sin(angle), Math.cos(angle)) * 250, 0);
     view.zoom(
       3 *
         (Math.hypot(p.x - other.x, p.y - other.y) -
           Math.hypot(x - other.x, y - other.y)),
+      (x + other.x) / 2,
+      (y + other.y) / 2,
     );
-  } else if (p.travel) view.movement.translate(dx, dy);
+  } else if (!p.orbit && !view.section && !view.selected && !player.run)
+    view.movement.pan(x, y, dx, dy, innerWidth, innerHeight);
   else view.look(dx, dy);
   p.x = x;
   p.y = y;
@@ -1210,7 +1225,10 @@ canvas.onpointerup = e => {
   if (!view || !p) return;
   if (!popup || popup === "camps") dragPointer(p, e.clientX, e.clientY);
   pointers.delete(e.pointerId);
-  if (p.dragging || (popup && popup !== "camps")) return;
+  if (p.orbit || p.dragging || (popup && popup !== "camps")) {
+    tap = undefined;
+    return;
+  }
   if (hidden) return toggleHide();
   if (view.selected) return;
   if (player.run) {
@@ -1219,14 +1237,21 @@ canvas.onpointerup = e => {
     return;
   }
   const id = p.pin ?? view.pick(e.clientX, e.clientY);
-  if (id) return select(id);
+  if (id) {
+    tap = undefined;
+    return select(id);
+  }
   if (popup === "camps") return menu();
-  view.walk(e.clientX, e.clientY);
+  const { clientX: x, clientY: y, timeStamp: time } = e;
+  if (tap && time - tap.time < 400 && Math.hypot(x - tap.x, y - tap.y) < 18) {
+    tap = undefined;
+    view.walk(x, y);
+  } else tap = { x, y, time };
 };
 canvas.onwheel = e => {
   e.preventDefault();
   hideTip();
-  view?.zoom(e.deltaY * (e.deltaMode ? 16 : 1));
+  view?.zoom(e.deltaY * (e.deltaMode ? 16 : 1), e.clientX, e.clientY);
 };
 function fail(reason: Label) {
   player.close();
@@ -1247,30 +1272,79 @@ async function start() {
   const device = await adapter.requestDevice().catch(() => null);
   if (!device) return fail("gpu");
   void device.lost.then(() => fail("lost"));
-  const [T, { View }] = await Promise.all([
-    import("three/webgpu"),
+  const [renderer, { View }, assets] = await Promise.all([
+    import("three/webgpu").then(async T => {
+      const backend = new T.WebGPUBackend({ canvas, device });
+      const renderer = new T.Renderer(backend, {
+        antialias: true,
+        alpha: false,
+      });
+      renderer.library = new T.StandardNodeLibrary();
+      await renderer.init();
+      return renderer;
+    }),
     import("./view.js"),
+    loadAssets(),
   ]);
-  const backend = new T.WebGPUBackend({ canvas, device });
-  const renderer = new T.Renderer(backend, { antialias: true, alpha: false });
-  renderer.library = new T.StandardNodeLibrary();
-  await renderer.init();
   if (failure) return;
-  view = new View(renderer);
+  view = new View(renderer, assets);
   try {
+    const quality = localStorage.getItem("graphe.tabernacle.quality");
+    const preset = presets.find(p => p === quality);
+    if (preset) view.setQuality(preset);
     view.night = localStorage.getItem("graphe.tabernacle.night") === "true";
   } catch {}
   restore();
-  let last = 0,
-    frames = 0,
+  const clock = new FrameClock();
+  let awakeUntil = 0,
+    dirty = true;
+  const wake = () => {
+    awakeUntil = performance.now() + 260;
+    dirty = true;
+    if (!frameId && view && !document.hidden)
+      frameId = requestAnimationFrame(animate);
+  };
+  for (const name of [
+    "keydown",
+    "click",
+    "pointerdown",
+    "wheel",
+    "resize",
+    "popstate",
+    "fullscreenchange",
+  ])
+    window.addEventListener(name, wake, true);
+  window.addEventListener(
+    "pointermove",
+    event => {
+      if (event.buttons) wake();
+    },
+    true,
+  );
+  let frames = 0,
     stamp = 0,
     frameId = 0;
   let currentStep = "";
   function animate(now: number) {
     if (!view || document.hidden) return;
     try {
-      const dt = Math.min(0.07, (now - last) / 1000);
-      last = now;
+      const active = view.active || player.run?.playing || now < awakeUntil;
+      const rate = view.still && !dirty ? 0 : active ? 30 : 15;
+      const dt = clock.next(now, rate);
+      if (dt === undefined) {
+        // A settled inspection sleeps until the next input or resize.
+        frameId = rate ? requestAnimationFrame(animate) : 0;
+        return;
+      }
+      dirty = false;
+      if (
+        rate === 30 &&
+        !view.selected &&
+        !view.section &&
+        dt > 0 &&
+        view.quality.sample(dt * 1000)
+      )
+        view.resize();
       if (player.run) {
         const keys = view.movement.keys;
         const dir =
@@ -1282,7 +1356,7 @@ async function start() {
           history.replaceState(null, "", path());
         }
       }
-      view.frame(dt, player.bounds);
+      view.frame(dt, player.bounds, !!active);
       locationInfo();
       if (!dimensions.hidden && !hidden && !view.selected)
         view.study.positionRulers(dimensions);
@@ -1301,7 +1375,11 @@ async function start() {
         if (compass.textContent !== text) compass.textContent = text;
       }
       frames++;
-      if (now - stamp > 600) {
+      if (view.still) {
+        metrics.textContent = "0 FPS · " + t("inspect");
+        frames = 0;
+        stamp = now;
+      } else if (now - stamp > 600) {
         const info = renderer.info.render;
         metrics.textContent =
           Math.round((frames * 1000) / (now - stamp)) +
@@ -1327,10 +1405,12 @@ async function start() {
     view?.movement.stop();
     player.suspend();
     cancelAnimationFrame(frameId);
+    frameId = 0;
     if (!document.hidden) {
-      last = stamp = performance.now();
+      clock.reset();
+      wake();
+      stamp = performance.now();
       frames = 0;
-      frameId = requestAnimationFrame(animate);
     }
   });
   frameId = requestAnimationFrame(animate);

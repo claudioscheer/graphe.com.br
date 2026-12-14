@@ -1,3 +1,4 @@
+import { altarX, ramp, rampHeight } from "./altar.js";
 import { sanctuaryFinishes } from "./textiles.js";
 import * as T from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -72,7 +73,7 @@ export class Model {
   }
 }
 
-function texture(kind: "linen" | "screen" | "hide" | "bronze") {
+function texture(kind: "linen" | "screen" | "hide" | "bronze" | "earth") {
   const canvas = document.createElement("canvas");
   const n = (canvas.width = canvas.height = 512);
   const c = canvas.getContext("2d")!;
@@ -82,9 +83,13 @@ function texture(kind: "linen" | "screen" | "hide" | "bronze") {
     c.fillRect(x, y, w, h);
   }
   rect(
-    { linen: "#f1e4c9", screen: "#224379", hide: "#977151", bronze: "#e4a269" }[
-      kind
-    ],
+    {
+      linen: "#f1e4c9",
+      screen: "#224379",
+      hide: "#977151",
+      bronze: "#e4a269",
+      earth: "#b68b59",
+    }[kind],
     0,
     0,
     n,
@@ -232,6 +237,7 @@ function finishes() {
     linen: surface("linen"),
     screen: surface("screen"),
     hide: surface("hide"),
+    earth: surface("earth"),
     bronze: surface("bronze"),
     darkBronze: standard(0x7b4327, 0.6, 0.51),
     copper: standard(0xf7b274, 0.66, 0.31),
@@ -748,8 +754,9 @@ function altar(p: Palette) {
         new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), PI / 2),
       );
     }
+  const poles = new Model();
   for (const s of [-1, 1]) {
-    m.rod(
+    poles.rod(
       p.bronze,
       [-3.87, 1.42, s * 2.7],
       [3.87, 1.42, s * 2.7],
@@ -758,7 +765,7 @@ function altar(p: Palette) {
       14,
     );
     for (const a of [-1, 1])
-      m.rod(
+      poles.rod(
         p.copper,
         [a * 3.7, 1.42, s * 2.7],
         [a * 3.86, 1.42, s * 2.7],
@@ -796,7 +803,39 @@ function altar(p: Palette) {
         m.rod(char, log(1.66 * s, y), log(1.72 * s, y), 0.134);
     }
   }
-  return m.finish(23);
+  const altar = m.finish(altarX);
+  const transport = poles.finish(0);
+  transport.userData.carryingPoles = true;
+  altar.add(transport, southRamp(p));
+  return altar;
+}
+
+function southRamp(p: Palette) {
+  const m = new Model();
+  const { top, halfWidth, run } = ramp;
+  // Shallow, irregular shoulders along the edge of the packed earth.
+  const edge = (v: number) =>
+    halfWidth + 0.022 * sin(41 * v) + 0.016 * cos(72 * v);
+  const z = (v: number) => top + v * run;
+  m.sheet(p.earth, 12, 64, [1, 3.5], (u, v) => [
+    (1 - 2 * u) * edge(v),
+    rampHeight(z(v)) - 0.05 * (2 * u - 1) ** 8,
+    z(v),
+  ]);
+  for (const side of [-1, 1])
+    m.sheet(p.earth, 64, 8, [3.5, 1], (v, u) => [
+      side * (edge(v) + (1 - u) * 0.28),
+      u * (rampHeight(z(v)) - 0.05) - (1 - u) * 0.05,
+      z(v),
+    ]);
+  m.sheet(p.earth, 12, 8, [1, 1], (u, v) => [
+    (1 - 2 * u) * (edge(0) + (1 - v) * 0.28),
+    v * (ramp.height - 0.05),
+    top,
+  ]);
+  const path = m.finish(0);
+  path.userData.ramp = true;
+  return path;
 }
 
 function basin(p: Palette) {

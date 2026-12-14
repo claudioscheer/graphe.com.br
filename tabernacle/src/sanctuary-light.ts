@@ -63,7 +63,6 @@ export function sanctuaryLighting(
     time: number,
     bright: boolean,
     observer: T.Vector3,
-    camera: T.Vector3,
     access: Access,
     closed = false,
   ) => {
@@ -84,7 +83,7 @@ export function sanctuaryLighting(
         ) &&
         Math.abs(observer.z) < 5 &&
         observer.y < 9
-          ? Math.max(aperture(observer), aperture(camera))
+          ? aperture(observer)
           : 0;
       for (const half of fabric.children) {
         if (half.userData.curtainSide)

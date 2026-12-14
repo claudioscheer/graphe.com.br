@@ -7,6 +7,9 @@ export class Motion {
   private reduced =
     typeof matchMedia !== "undefined" &&
     matchMedia("(prefers-reduced-motion: reduce)");
+  get pending() {
+    return !!(this.x || this.y || this.wheel);
+  }
   drag(dx: number, dy: number) {
     this.x += dx;
     this.y += dy;

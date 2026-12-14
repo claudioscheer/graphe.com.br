@@ -1,3 +1,4 @@
+import { altarX, ramp } from "./altar.js";
 import { wardrobe } from "./wardrobe.js";
 import {
   Access,
@@ -15,8 +16,6 @@ import { Motion } from "./motion.js";
 import * as T from "three/webgpu";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-type WalkMode = "first" | "third";
-type Mode = WalkMode | "fly";
 const { clamp } = T.MathUtils;
 const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
@@ -32,8 +31,13 @@ const barriers = [
   [50, 53.8, 10, 25, 5],
 
   [20.2, 25.8, -2.8, 2.8, 3.7],
-  [19, 27, -2.8, -2.7, 1.6],
-  [19, 27, 2.7, 2.8, 1.6],
+  [
+    altarX - ramp.halfWidth,
+    altarX + ramp.halfWidth,
+    ramp.top,
+    ramp.top + ramp.run,
+    ramp.height,
+  ],
   [4, 6, -1, 1, 2.4],
 ].map(([x1, x2, z1, z2, height]) =>
   new T.Box3(v(x1, 0, z1), v(x2, height, z2)).expandByScalar(0.85),
@@ -68,7 +72,6 @@ const portals = [
 // The hanging cord only obstructs a raised camera.
 barriers.push(new T.Box3(v(49.7, 4.7, -2), v(50.3, 5.3, 2)));
 
-const blocked = (p: T.Vector3) => barriers.some(b => b.containsPoint(p));
 const ray = new T.Ray();
 const hit = v();
 
@@ -149,6 +152,7 @@ export class Movement {
   }
   choose(choice: Choice) {
     this.stop();
+    this.path = [];
     this.access = new Access(choice);
     this.refreshAccess();
     const reason = this.restriction(this.feet);
@@ -156,11 +160,9 @@ export class Movement {
       reason ||
       (this.access.hasLoad && loadBoundary.containsPoint(this.feet))
     ) {
-      this.station(reason ? "entrance" : "load");
+      this.feet.copy(stations[reason ? "entrance" : "load"]);
       this.relocated = true;
       this.denial = reason;
-    } else if (this.mode === "fly" && choice.role !== "observer") {
-      this.switch("third");
     }
     this.update(0);
   }
@@ -171,102 +173,146 @@ export class Movement {
       this.denial = reason;
       return;
     }
-    this.stop();
+    this.path = [];
     this.denial = undefined;
     this.relocated = false;
-    this.mode = this.lastWalk = "first";
     this.feet.copy(point);
-    const angle =
+    this.person.body.rotation.y =
       station === "load"
         ? Math.atan2(point.x - loadPosition.x, point.z - loadPosition.z)
         : Math.PI / 2;
-    this.heading.set(
-      station === "basin" ? -0.56 : station === "load" ? -0.4 : 0.03,
-      angle,
-      0,
-    );
-    this.person.body.rotation.y = this.heading.y;
-    this.lens = this.eyeLens = 64;
-    this.boom = 9;
-    this.update(0);
+    this.framePoint(point.x - 2, point.z, 14, 1.15, 0.55, "courtyard");
   }
   act(action: Action) {
-    if (this.mode === "fly" || !this.access.perform(action, this.feet))
-      return false;
-    this.stop();
+    if (!this.access.perform(action, this.feet)) return false;
+    this.path = [];
     this.refreshAccess();
     return true;
   }
-  mode: Mode = "fly";
-  lastWalk: WalkMode = "first";
-  private readonly camera: T.PerspectiveCamera;
+
   private readonly person = traveler();
-  private readonly aerial = v();
-  private readonly heading = new T.Euler(0, 0, 0, "YXZ");
-  private readonly flight = this.heading.clone();
-  private readonly direction = v();
-  private readonly pivot = v();
-  private readonly delta = v();
-  private readonly trial = v();
   private path: T.Vector3[] = [];
   private motion = new Motion();
-  private travel = new T.Vector2();
-  private boom = 9;
-  private eyeLens = 57;
-  private lens = this.eyeLens;
-
-  constructor(scene: T.Scene, camera: T.PerspectiveCamera) {
-    this.camera = camera;
+  private delta = v();
+  private anchor = v();
+  readonly observer = v(12, 1.5, 0);
+  private exploringInterior = false;
+  private distance = 120;
+  private yaw = Math.atan2(91, 56);
+  private pitch = 0.45;
+  private transition?: {
+    start: T.Vector3;
+    end: T.Vector3;
+    from: number;
+    to: number;
+    yaw: number;
+    pitch: number;
+    elapsed: number;
+    room: Room;
+  };
+  private reduced =
+    typeof matchMedia !== "undefined" &&
+    matchMedia("(prefers-reduced-motion: reduce)").matches;
+  constructor(
+    scene: T.Scene,
+    private camera: T.PerspectiveCamera,
+  ) {
     scene.add(this.person.body);
-    this.reset();
+    this.feet.set(60, 0, 0);
+    this.person.body.rotation.y = Math.PI / 2;
+    this.update(0);
   }
-
-  get observer() {
-    return this.mode === "fly" ? this.aerial : this.person.body.position;
+  get walking() {
+    return this.path.length > 0;
+  }
+  get moving() {
+    return (
+      this.walking ||
+      !!this.transition ||
+      this.motion.pending ||
+      this.keys.size > 0
+    );
   }
   get room() {
-    return roomAt(this.observer);
+    return (
+      this.transition?.room ??
+      (this.distance <= 42 ? roomAt(this.observer) : "courtyard")
+    );
+  }
+  get far() {
+    return this.distance > 65;
+  }
+  private get tentProximity() {
+    const { x, z } = this.observer;
+    const outside = Math.max(-40 - x, x + 10, Math.abs(z) - 5);
+    return 1 - T.MathUtils.smoothstep(outside, 0, 8);
+  }
+  get framingTent() {
+    const { x, z } = this.observer;
+    return this.distance <= 42 && x >= -43 && x <= -7 && Math.abs(z) < 7.5;
+  }
+  get cutaway() {
+    // During a pan the lens can still be under the roof after the focus
+    // has left the tent. Keep the coverings off until both have cleared it.
+    const { x, y, z } = this.camera.position;
+    return (
+      this.framingTent || (x >= -43 && x <= -7 && Math.abs(z) <= 8 && y <= 13)
+    );
+  }
+  showCurtain(x: number) {
+    const eye = this.camera.position.x - x;
+    return Math.abs(eye) > 2 && eye * (this.observer.x - x) > 0;
+  }
+  get restricted() {
+    const room = this.room;
+    return (
+      this.denial ??
+      (room === "courtyard" ? undefined : this.access.denied(room))
+    );
+  }
+  private framePoint(
+    x: number,
+    z: number,
+    distance: number,
+    yaw: number,
+    pitch: number,
+    room: Room,
+  ) {
+    this.stop();
+    this.transition = {
+      start: this.observer.clone(),
+      end: v(x, 1.5, z),
+      from: this.distance,
+      to: distance,
+      yaw: Math.atan2(Math.sin(yaw - this.yaw), Math.cos(yaw - this.yaw)),
+      pitch: pitch - this.pitch,
+      elapsed: 0,
+      room,
+    };
+    if (this.reduced) this.update(0);
   }
   visit(room: Room) {
-    this.stop();
-    this.relocated = false;
-    this.denial = room === "courtyard" ? undefined : this.access.denied(room);
-    if (this.denial) return;
-    if (room === "courtyard") {
-      this.reset();
-      return;
-    }
-    this.stop();
-    this.mode = this.lastWalk = "first";
-    const holy = room === "holy-place";
-    this.person.body.position.set(holy ? -12 : -31.6, 0, holy ? 0 : 3.27);
-    this.heading.set(
-      holy ? -0.16 : -0.415,
-      holy ? Math.PI / 2 : Math.atan2(3.4, 3.27),
-      0,
-    );
-    this.person.body.rotation.y = this.heading.y;
-    this.boom = 9;
-    this.lens = this.eyeLens = holy ? 64 : 61;
-    this.update(0);
-  }
-
-  reset() {
-    this.stop();
     this.denial = undefined;
     this.relocated = false;
-    this.person.body.position.set(60, 0, 0);
-    this.heading.set(-0.065, Math.PI / 2, 0);
-    this.person.body.rotation.y = this.heading.y;
-    this.lastWalk = "first";
-    this.mode = "fly";
-    this.boom = 9;
-    this.lens = this.eyeLens = 57;
-    this.aerial.set(103, 53, 56);
-    this.flight.set(-Math.atan2(52, Math.hypot(91, 56)), Math.atan2(91, 56), 0);
-    this.update(0);
+    if (room === "courtyard")
+      this.framePoint(12, 0, 120, Math.atan2(91, 56), 0.45, room);
+    else if (room === "holy-place")
+      this.framePoint(-20, 0, 18, 1.18, 0.78, room);
+    else this.framePoint(-35, 0, 10, 1.1, 0.68, room);
   }
-
+  center() {
+    this.framePoint(
+      this.feet.x,
+      this.feet.z,
+      roomAt(this.feet) === "courtyard" ? 17 : 11,
+      this.yaw,
+      0.66,
+      roomAt(this.feet),
+    );
+  }
+  reset() {
+    this.visit("courtyard");
+  }
   suspend() {
     this.stop();
     this.person.body.visible = false;
@@ -274,259 +320,187 @@ export class Movement {
   stop() {
     this.keys.clear();
     this.motion.clear();
-    this.travel.set(0, 0);
-    this.path = [];
   }
-
-  switch(mode: Mode) {
-    if (mode === this.mode) return;
-    this.stop();
-    if (mode === "fly") {
-      this.flight.copy(this.heading);
-      this.flight.x = -0.68;
-      this.aerial
-        .copy(this.person.body.position)
-        .addScaledVector(this.forward(this.heading.y), -27);
-      this.aerial.y = 25;
-      if (roomAt(this.person.body.position) !== "courtyard") {
-        this.aerial.copy(this.person.body.position);
-        this.aerial.y = 7;
-        this.flight.x = -0.6;
-      }
-    } else {
-      this.lastWalk = mode;
-    }
-    this.mode = mode;
-    this.update(0);
-  }
-
   look(dx: number, dy: number) {
+    this.transition = undefined;
     this.motion.drag(dx, dy);
-    if (this.mode !== "fly") this.path = [];
   }
 
-  translate(dx: number, dy: number) {
-    this.path = [];
-    this.travel.x += dx;
-    this.travel.y += dy;
+  // Intersect a pointer ray with the horizontal plane through the orbit
+  // target. Limit the reach near the horizon to keep perspective drags stable.
+  private underPointer(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    out: T.Vector3,
+  ) {
+    const half = Math.tan(T.MathUtils.degToRad(this.camera.fov / 2));
+    const up = (1 - (2 * y) / height) * half;
+    const rayScale =
+      (this.distance * Math.sin(this.pitch)) /
+      Math.max(0.22, Math.sin(this.pitch) - up * Math.cos(this.pitch));
+    return out
+      .set(
+        ((2 * x) / width - 1) * half * this.camera.aspect * rayScale,
+        0,
+        (-up * rayScale) / Math.sin(this.pitch),
+      )
+      .applyAxisAngle(T.Object3D.DEFAULT_UP, this.yaw);
   }
-
-  zoom(delta: number) {
+  pan(
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    width: number,
+    height: number,
+  ) {
+    this.transition = undefined;
+    const start = this.underPointer(x - dx, y - dy, width, height, this.delta);
+    const end = this.underPointer(x, y, width, height, this.anchor);
+    this.observer.add(start.sub(end));
+    this.motion.clear();
+  }
+  zoom(delta: number, x = 0, y = 0, width = 0, height = 0) {
+    this.transition = undefined;
+    if (width && height)
+      this.underPointer(x, y, width, height, this.anchor).add(this.observer);
+    else this.anchor.copy(this.observer);
     this.motion.zoom(delta);
   }
-
-  private applyInput(dt: number, angles: T.Euler) {
-    const { dx, dy, zoom } = this.motion.step(dt);
-    // Drag the landscape in flight. Walking retains the look-around controls.
-    const speed = this.mode === "fly" ? 0.00135 : -0.0024;
-    angles.y += dx * speed;
-    angles.x = clamp(angles.x + dy * speed, -1.55, 1.3);
-    if (!zoom) return;
-    const amount = zoom * 0.72;
-    if (this.mode === "fly") {
-      this.delta
-        .set(0, 0, -1)
-        .applyEuler(this.flight)
-        .multiplyScalar(-amount * Math.max(12, this.aerial.y) * 0.0018);
-      this.move(this.aerial, this.delta);
-    } else if (this.mode === "third") {
-      this.boom = clamp(this.boom + amount * 0.012, 5, 19);
-    } else {
-      this.lens = clamp(this.lens + amount * 0.06, 29, 78);
-    }
-  }
-
   walkTo(point: T.Vector3) {
     const target = v(clamp(point.x, -71, 71), 0, clamp(point.z, -44, 44));
     this.path = [];
     this.denial = this.restriction(target);
-    if (this.denial || this.obstacles.some(box => box.containsPoint(target)))
+    if (this.denial) return;
+    // Snap requests at a post onto the far side of its actual opening.
+    for (const [x, z, span] of [
+      [50, 0, 10],
+      [-10, 1.25, 5],
+      [-30, 0, 5],
+    ]) {
+      if (Math.abs(target.x - x) < 0.92 && Math.abs(target.z) < span) {
+        target.set(x + (this.feet.x > x ? -1.85 : 1.85), 0, z);
+        break;
+      }
+    }
+    this.denial = this.restriction(target);
+    if (this.denial || this.obstacles.some(b => b.containsPoint(target)))
       return;
     this.relocated = false;
-    this.motion.clear();
-    this.travel.set(0, 0);
-    this.path = route(this.person.body.position, target, this.obstacles);
+    this.path = route(this.feet, target, this.obstacles);
   }
-
-  private forward(yaw: number) {
-    return this.direction.set(-Math.sin(yaw), 0, -Math.cos(yaw));
-  }
-
-  // Small axis-separated steps let us slide along walls without tunneling.
-  private move(p: T.Vector3, d: T.Vector3) {
-    const flying = this.mode === "fly";
-    const steps = Math.ceil(d.length() / 0.35);
-    for (let i = 0; i < steps; i++) {
-      for (const axis of ["x", "y", "z"] as const) {
-        if (!d[axis]) continue;
-        this.trial.copy(p);
-        this.trial[axis] += d[axis] / steps;
-        if (flying) {
-          this.trial.clamp(flyMin, flyMax);
-        } else {
-          this.trial.clamp(walkMin, walkMax);
-        }
-        const reason = this.restriction(this.trial);
-        if (reason) {
-          this.denial = reason;
-          continue;
-        }
-        if (
-          !blocked(this.trial) &&
-          !(this.access.hasLoad && loadBoundary.containsPoint(this.trial))
-        )
-          p.copy(this.trial);
-      }
-    }
-  }
-
-  // Use the wide end of the existing zoom range to frame the floor and
-  // furnishings. Ease back to eye level as the visitor exits the tent.
-  private roomOverview(p: T.Vector3) {
-    if (this.room === "courtyard") return 0;
-    const wide =
-      this.mode === "third"
-        ? (this.boom - 9) / 3.5
-        : (this.lens - this.eyeLens) / 14;
-    return clamp(wide, 0, 1) * T.MathUtils.smoothstep(-p.x, 10, 12);
-  }
-
-  update(dt: number) {
-    const flying = this.mode === "fly";
-    const angles = flying ? this.flight : this.heading;
-    this.applyInput(dt, angles);
-    const pressed = (...codes: string[]) => +codes.some(c => this.keys.has(c));
-    const front = pressed("KeyW", "ArrowUp") - pressed("KeyS", "ArrowDown");
-    const right = pressed("KeyD", "ArrowRight") - pressed("KeyA", "ArrowLeft");
-    const rise = flying ? pressed("KeyE") - pressed("KeyQ") : 0;
-    const boost = pressed("ShiftRight", "ShiftLeft");
-    const speed =
-      (this.room !== "courtyard"
-        ? flying
-          ? 4
-          : 2.5
-        : flying
-          ? 10 + this.aerial.y * 0.38
-          : 4.3) * (boost ? 1.9 : 1);
+  private stepWalker(dt: number) {
     const body = this.person.body;
-    const p = flying ? this.aerial : body.position;
-    const oldX = body.position.x,
-      oldZ = body.position.z;
-
-    if (this.travel.lengthSq() || front || right || rise) {
-      this.denial = undefined;
-      this.relocated = false;
+    const oldX = this.feet.x,
+      oldZ = this.feet.z;
+    let remaining = dt * (roomAt(this.feet) === "courtyard" ? 8.6 : 5);
+    while (this.path.length && remaining > 0) {
+      const d = this.delta.subVectors(this.path[0], this.feet);
+      const length = d.length();
+      if (length > remaining) {
+        this.feet.addScaledVector(d, remaining / length);
+        break;
+      }
+      this.feet.copy(this.path.shift()!);
+      remaining -= length;
     }
-    if (this.travel.lengthSq()) {
-      // Pull down to move forward. In flight, pan the ground with the
-      // pointer, scaling the distance with height. Never change altitude.
-      const scale = flying ? Math.max(12, p.y) * 0.0018 : 0.022;
-      this.delta
-        .set(flying ? -this.travel.x : this.travel.x, 0, -this.travel.y)
-        .applyAxisAngle(T.Object3D.DEFAULT_UP, angles.y)
-        .multiplyScalar(scale);
-      this.travel.set(0, 0);
-      this.move(p, this.delta);
-    }
-    if (front || right || rise) {
-      this.path = [];
-      this.delta
-        .set(right, rise, -front)
-        .normalize()
-        .applyAxisAngle(T.Object3D.DEFAULT_UP, angles.y)
-        .multiplyScalar(dt * speed);
-      this.move(p, this.delta);
-    } else if (this.path.length) {
-      const walker = body.position;
-      const d = this.delta.subVectors(this.path[0], walker);
-      // The visitor turns with the path below. Keep the camera heading
-      // under the user's control even when walking around an obstacle.
-      const stride =
-        dt * (flying ? (roomAt(walker) === "courtyard" ? 4.3 : 2.5) : speed);
-      if (d.length() <= stride) walker.copy(this.path.shift()!);
-      else walker.addScaledVector(d.normalize(), stride);
-    }
-    const distance = Math.hypot(body.position.x - oldX, body.position.z - oldZ);
+    const distance = Math.hypot(this.feet.x - oldX, this.feet.z - oldZ);
     if (distance > 0) {
       const turn =
-        Math.atan2(oldX - body.position.x, oldZ - body.position.z) -
-        body.rotation.y;
+        Math.atan2(oldX - this.feet.x, oldZ - this.feet.z) - body.rotation.y;
       body.rotation.y +=
-        Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-14 * dt));
+        Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-18 * dt));
     }
     this.person.animate(distance, dt);
-    const camera = this.camera;
-    camera.rotation.copy(angles);
-    camera.position.copy(p);
-    body.visible = flying && p.distanceTo(body.position) > 5;
-    const overview = flying ? 0 : this.roomOverview(p);
-    if (!flying) {
-      camera.position.y = 3.52 + overview * 2.6;
-      camera.rotation.x = Math.max(-1.55, angles.x - 0.27 * overview);
-      if (this.mode === "first" && overview > 0) {
-        // The camera may retreat within the room, even while the visitor
-        // stands still. Stop at the screen or veil even if the cloth is open.
-        const back = this.forward(angles.y).negate();
-        const eye = camera.position;
-        const open = clearance(
-          eye,
-          this.trial.copy(eye).addScaledVector(back, 2.4),
-          this.obstacles,
-        );
-        const distance = Math.min(2.25 * overview, Math.max(0, open - 0.15));
-        const chamber = this.room === "holy-place";
-        const west = chamber ? -29.1 : -39;
-        const east = chamber ? -11 : -30.9;
-        eye.addScaledVector(back, distance);
-        eye.x = clamp(eye.x, Math.min(p.x, west), Math.max(p.x, east));
-      }
-      if (this.mode === "third") {
-        const pitch = clamp(angles.x - 0.17, -1.42, 0.09);
-        const pivot = this.pivot.copy(p);
-        pivot.y = 2.48 + 1.25 * overview;
-        const back = this.direction
-          .set(0, 0, 1)
-          .applyAxisAngle(xAxis, pitch)
-          .applyAxisAngle(T.Object3D.DEFAULT_UP, angles.y);
-        const limit = clearance(
-          pivot,
-          this.trial.copy(pivot).addScaledVector(back, this.boom),
-          this.obstacles,
-        );
-        // Retract continuously to eye level near a wall. A hard switch
-        // between the two camera positions used to jump several cubits.
-        const blend = T.MathUtils.smoothstep(limit, 1.1, 4.6);
-        const offset = Math.max(0, limit - 0.15) * blend;
-        camera.rotation.x = T.MathUtils.lerp(camera.rotation.x, pitch, blend);
-        camera.position.lerp(pivot, blend).addScaledVector(back, offset);
-        body.visible = offset > 1.5;
-      }
+    body.visible = true;
+  }
+  update(dt: number) {
+    const pressed = (a: string, b: string) =>
+      Number(this.keys.has(a) || this.keys.has(b));
+    const front = pressed("KeyW", "ArrowUp") - pressed("KeyS", "ArrowDown");
+    const right = pressed("KeyD", "ArrowRight") - pressed("KeyA", "ArrowLeft");
+    const rise = Number(this.keys.has("KeyQ")) - Number(this.keys.has("KeyE"));
+    if (front || right || rise) this.transition = undefined;
+    const tr = this.transition;
+    if (tr) {
+      const ease = (t: number) => T.MathUtils.smoothstep(t, 0, 0.64);
+      const before = ease(tr.elapsed);
+      tr.elapsed += this.reduced ? 1 : dt;
+      const f = ease(tr.elapsed);
+      this.observer.lerpVectors(tr.start, tr.end, f);
+      this.distance = T.MathUtils.lerp(tr.from, tr.to, f);
+      this.yaw += tr.yaw * (f - before);
+      this.pitch += tr.pitch * (f - before);
+      if (f === 1) this.transition = undefined;
     }
-    const fov = flying
-      ? clamp(45 / camera.aspect, 45, 104)
-      : this.mode === "third"
-        ? 52 + 12 * overview
-        : this.lens;
-    const adaptive =
-      this.room === "courtyard"
-        ? fov
-        : Math.min(108, fov / Math.min(1, camera.aspect));
-    if (camera.fov !== adaptive) {
-      camera.fov = adaptive;
+    const { dx, dy, zoom } = this.motion.step(dt);
+    this.yaw -= dx * 0.004;
+    this.pitch = clamp(this.pitch + dy * 0.004, 0.23, 1.54);
+    if (zoom || rise) {
+      const old = this.distance;
+      this.distance = clamp(
+        old * Math.exp(zoom * 0.00185 + rise * dt * 1.55),
+        4 + 2.5 * this.tentProximity,
+        215,
+      );
+      if (zoom) this.observer.lerp(this.anchor, 1 - this.distance / old);
+    }
+    if (front || right) {
+      const speed =
+        clamp(this.distance * 0.62, 5, 78) *
+        (pressed("ShiftLeft", "ShiftRight") ? 2 : 1);
+      this.observer.add(
+        this.delta
+          .set(right, 0, -front)
+          .normalize()
+          .applyAxisAngle(T.Object3D.DEFAULT_UP, this.yaw)
+          .multiplyScalar(dt * speed),
+      );
+    }
+    // At room scale slide along the side and back walls. The east entrance,
+    // a wider zoom and explicit destinations always allow a return outside.
+    const close = this.distance <= 24 && !tr;
+    const inside = close && this.exploringInterior && this.observer.x <= -10;
+    this.observer.x = clamp(this.observer.x, inside ? -36.5 : -122, 122);
+    // Narrow the focus area beyond the veil to keep the Ark in view when
+    // holding forward at an angle instead of ending up in an empty corner.
+    const side = inside
+      ? 3.25 - 1.75 * T.MathUtils.smoothstep(-this.observer.x, 30, 36.5)
+      : 94;
+    this.observer.z = clamp(this.observer.z, -side, side);
+    this.exploringInterior =
+      this.distance <= 24 &&
+      this.observer.x >= -36.5 &&
+      this.observer.x <= -10 &&
+      Math.abs(this.observer.z) <= 3.25;
+
+    // Leave room above the furnishings even when orbiting at a low angle.
+    // Blend the limits at the edges so approaching from outside stays smooth.
+    const proximity = this.tentProximity;
+    this.distance = Math.max(this.distance, 4 + 2.5 * proximity);
+    this.pitch = Math.max(
+      this.pitch,
+      Math.asin((4 * proximity) / this.distance),
+    );
+    this.stepWalker(dt);
+    const camera = this.camera;
+    camera.position
+      .setFromSphericalCoords(this.distance, Math.PI / 2 - this.pitch, this.yaw)
+      .add(this.observer);
+    camera.rotation.set(-this.pitch, this.yaw, 0, "YXZ");
+    const fov = clamp(45 / camera.aspect, 45, 104);
+    if (camera.fov !== fov) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
   }
 }
 
-const flyMin = v(-122, 1.4, -94),
-  flyMax = v(122, 126, 94);
-const walkMin = v(-71, 0, -44),
-  walkMax = v(71, 0, 44);
-const xAxis = v(1, 0, 0);
-
 // A linen-clad visitor. The wrap, sandals and woven belt are illustrative.
-export function traveler() {
+export function traveler(articulated = false) {
   const body = new T.Group();
   body.name = "Visitor";
   const torso = new T.Group();
@@ -671,15 +645,21 @@ export function traveler() {
   }
   const knot = oval(torso, indigo, 0.29, 2.11, -0.27, 0.113, 0.095, 0.095);
   knot.rotation.z = -0.3;
+  const ties = new T.Group();
+  if (articulated) {
+    ties.position.set(0, 2.11, -0.27);
+    torso.add(ties);
+  }
   for (const x of [0.07, 0.26]) {
     const sash = shape(
-      torso,
+      articulated ? ties : torso,
       new T.BoxGeometry(0.124, 0.75, 0.04),
       indigo,
       x + 0.12,
       1.79,
       -0.33,
     );
+    sash.position.sub(ties.position);
     sash.rotation.x = 0.19;
     sash.rotation.z = x - 0.21;
   }
@@ -733,18 +713,42 @@ export function traveler() {
       1.14,
       0.031,
     );
-    oval(arm, skin, 0, -0.8, -0.068, 0.102, 0.34, 0.099).rotation.x = 0.207;
-    oval(arm, skin, 0, -1.144, -0.138, 0.076, 0.149, 0.099);
-    oval(arm, skin, -side * 0.061, -1.114, -0.215, 0.041, 0.064, 0.034);
+    const elbow = new T.Group();
+    const palm = new T.Group();
+    if (articulated) {
+      oval(arm, flax, 0, -0.61, 0, 0.155, 0.117, 0.164);
+      arm.add(elbow);
+      elbow.position.y = -0.62;
+      oval(elbow, skin, 0, -0.235, 0, 0.103, 0.333, 0.098);
+      elbow.add(palm);
+      palm.position.y = -0.57;
+      oval(palm, skin, 0, 0.02, 0, 0.067, 0.126, 0.102);
+      oval(palm, skin, -side * 0.056, 0, -0.071, 0.04, 0.087, 0.043);
+      for (let i = 0; i < 4; i++)
+        oval(
+          palm,
+          skin,
+          -side * 0.01,
+          -0.096,
+          (i - 1.5) * 0.042,
+          0.038,
+          0.089 - Math.abs(i - 1) * 0.009,
+          0.024,
+        );
+    } else {
+      oval(arm, skin, 0, -0.8, -0.068, 0.102, 0.34, 0.099).rotation.x = 0.207;
+      oval(arm, skin, 0, -1.144, -0.138, 0.076, 0.149, 0.099);
+      oval(arm, skin, -side * 0.061, -1.114, -0.215, 0.041, 0.064, 0.034);
+    }
     const foot = new T.Group();
     body.add(foot);
     foot.position.x = side * 0.174;
-    oval(foot, skin, 0, 0.352, 0, 0.103, 0.355, 0.104);
+    oval(foot, skin, 0, 0.355, 0, 0.103, 0.355, 0.104);
     oval(foot, leather, 0, 0.05, -0.09, 0.138, 0.05, 0.294);
     oval(foot, skin, 0, 0.114, -0.09, 0.123, 0.084, 0.275);
     oval(foot, leather, 0, 0.123, -0.196, 0.129, 0.088, 0.054);
     oval(foot, leather, 0, 0.193, 0, 0.109, 0.054, 0.117);
-    return { side, arm, foot };
+    return { side, arm, elbow, palm, foot };
   });
 
   // Bake fixed pieces into one vertex-colored mesh for each moving part.
@@ -770,10 +774,15 @@ export function traveler() {
     group.remove(...shapes);
     return shape(group, mergeGeometries(pieces), surface);
   }
-  for (const { arm, foot } of limbs) {
+  for (const { arm, elbow, palm, foot } of limbs) {
+    if (articulated) {
+      bake(palm);
+      bake(elbow);
+    }
     bake(arm);
     bake(foot);
   }
+  if (articulated) bake(ties);
   const tunic = bake(torso);
   const robe = bake(skirt);
   // Only the lower folds stretch over the stride. Lock the waistband in place.
@@ -785,11 +794,44 @@ export function traveler() {
   robe.geometry.morphAttributes.position = [stridePose];
   robe.updateMorphTargets();
   const dress = wardrobe(torso, tunic, robe);
+  const down = v(0, -1, 0),
+    axis = v(),
+    bend = v(),
+    wrist = v(),
+    inverse = new T.Quaternion();
   let phase = 0,
     amplitude = 0;
   return {
     body,
     dress,
+    joints: { torso, limbs, robe, ties },
+    // Solve each arm in torso space, with the elbow bent down and out.
+    // Targets are relative to the actor's feet, even during the approach.
+    reach(side: number, target: T.Vector3, roll: number, lean: number) {
+      const { arm, elbow, palm } = limbs[side < 0 ? 0 : 1];
+      torso.rotation.x = -lean;
+      torso.position.z = 0.45 * Math.sin(lean);
+      inverse.copy(torso.quaternion).invert();
+      wrist
+        .copy(target)
+        .sub(torso.position)
+        .applyQuaternion(inverse)
+        .sub(arm.position);
+      const length = clamp(wrist.length(), 0.1, 1.189);
+      axis.copy(wrist).normalize();
+      const along = (length * length + 0.62 ** 2 - 0.57 ** 2) / (2 * length);
+      bend.set(side * 0.65, -1, 0.24);
+      bend
+        .addScaledVector(axis, -bend.dot(axis))
+        .setLength(Math.sqrt(0.62 ** 2 - along ** 2))
+        .addScaledVector(axis, along);
+      wrist.copy(axis).multiplyScalar(length).sub(bend).normalize();
+      arm.quaternion.setFromUnitVectors(down, bend.normalize());
+      elbow.quaternion
+        .setFromUnitVectors(down, wrist)
+        .premultiply(inverse.copy(arm.quaternion).invert());
+      palm.rotation.y = roll;
+    },
     animate(
       distance: number,
       dt: number,
@@ -800,17 +842,25 @@ export function traveler() {
       phase = (phase + (distance * Math.PI) / 1.32) % (Math.PI * 2);
       amplitude = T.MathUtils.damp(amplitude, distance > 0 ? 1 : 0, 14, dt);
       torso.position.y = amplitude * 0.04 * Math.sin(phase) ** 2;
+      torso.rotation.x = torso.position.z = 0;
       torso.rotation.y = amplitude * 0.084 * Math.cos(phase);
       robe.morphTargetInfluences![0] =
         amplitude * (0.16 + 0.84 * Math.abs(Math.cos(phase)));
-      for (const { side, arm, foot } of limbs) {
+      for (const { side, arm, elbow, palm, foot } of limbs) {
         const stride = Math.cos(phase) * amplitude * side;
         const rise = Math.max(0, Math.sin(phase) * side) * amplitude;
         foot.position.z = 0.51 * stride;
         foot.position.y = 0.185 * rise;
         foot.rotation.x = -0.2 * rise;
-        arm.rotation.x = 0.305 * stride + (side < 0 ? reach : otherReach);
-        arm.rotation.z = side * (0.122 + spread);
+        arm.rotation.set(
+          0.305 * stride + (side < 0 ? reach : otherReach),
+          0,
+          side * (0.122 + spread),
+        );
+        if (articulated) {
+          elbow.rotation.set(0.22, 0, 0);
+          palm.rotation.y = 0;
+        }
       }
     },
   };

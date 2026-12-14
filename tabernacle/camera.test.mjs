@@ -1,141 +1,141 @@
 import assert from "node:assert/strict";
 import { PerspectiveCamera, Scene, Vector3 } from "three/webgpu";
 import { Movement } from "./.emit/movement.js";
+import { FrameClock, Quality } from "./.emit/quality.js";
 const camera = new PerspectiveCamera(45, 1.6, 0.06, 1400);
-const movement = new Movement(new Scene(), camera);
-const project = () => new Vector3(0, 0, 0).project(camera);
-const start = project();
-movement.look(-80, 0);
-movement.update(1 / 60);
-const frame = project();
-for (let i = 0; i < 60; i++) movement.update(1 / 60);
-const end = project();
-console.log("Left drag, projected X", start.x, frame.x, end.x);
-assert(end.x < start.x, "The scene should follow a left drag");
-assert.equal(frame.x, end.x, "No camera drift after the last drag sample");
-movement.reset();
-movement.walkTo(new Vector3(15, 0, 10));
-assert.equal(
-  movement.mode,
-  "fly",
-  "An aerial ground click should keep the current camera",
-);
-const aerialPosition = camera.position.clone();
-for (let i = 0; i < 60; i++) movement.update(1 / 60);
-assert(camera.position.equals(aerialPosition));
-movement.switch("first");
-assert(camera.position.x < 60, "Aerial ground click moves the visitor");
-movement.reset();
-const initial = project();
-movement.look(80, -60);
-for (let i = 0; i < 30; i++) movement.update(1 / 30);
-assert(
-  project().x > initial.x && project().y > initial.y,
-  "Dragging up and right moves the scene up and right",
-);
-const result = project();
-movement.reset();
-for (let i = 0; i < 8; i++) movement.look(10, -7.5);
-for (let i = 0; i < 120; i++) movement.update(1 / 120);
-assert(
-  project().distanceTo(result) < 0.0001,
-  "Drag distance does not depend on refresh rate or event batching",
-);
-movement.reset();
-movement.zoom(-120);
-movement.update(1 / 60);
-const zoomed = camera.position.clone();
-movement.update(1 / 60);
-assert(
-  zoomed.distanceTo(camera.position) > 0,
-  "Scroll input is spread over frames",
-);
-console.log("Aerial drag, click and wheel checks passed");
-
-movement.visit("holy-place");
-const initialHeading = camera.rotation.clone();
-const entrance = camera.position.clone();
-movement.walkTo(new Vector3(-12, 0, -2));
-for (let i = 0; i < 60; i++) movement.update(1 / 60);
-assert(camera.position.z < -1.9);
-assert(
-  camera.rotation.equals(initialHeading),
-  "A ground click should not pull the view sideways",
-);
-movement.visit("holy-place");
-movement.translate(0, 100);
-movement.update(1 / 60);
-assert(camera.position.x < entrance.x - 1);
-assert(camera.rotation.equals(initialHeading));
-const stopped = camera.position.clone();
-movement.update(1 / 60);
-assert(camera.position.equals(stopped), "Drag should end without coasting");
-movement.translate(0, -100);
-movement.update(1 / 60);
-assert(camera.position.distanceTo(entrance) < 0.001);
-movement.translate(0, 1200);
-movement.update(1 / 60);
-assert(
-  camera.position.x >= -25.65 && camera.position.x < -25,
-  "Pointer travel respects altar collision",
-);
-movement.reset();
-const yaw = camera.rotation.clone();
-const origin = camera.position.clone();
-movement.translate(75, 85);
-movement.update(1 / 60);
-assert(camera.rotation.equals(yaw));
-assert.equal(camera.position.y, origin.y);
-assert(camera.position.distanceTo(origin) > 1);
-
-movement.visit("holy-place");
-movement.switch("third");
-const previous = camera.position.clone();
-let biggest = 0;
-for (let frame = 0; frame < 120; frame++) {
-  movement.translate(0, 2);
-  movement.update(1 / 60);
-  biggest = Math.max(biggest, previous.distanceTo(camera.position));
-  previous.copy(camera.position);
+const m = new Movement(new Scene(), camera);
+function advance(seconds) {
+  for (let i = 0; i < seconds * 30; i++) m.update(1 / 30);
 }
-assert(
-  biggest < 0.2,
-  "Third-person camera jumped " + biggest + " cubits as the screen cleared",
-);
-
-// Scrolling out indoors should reveal more floor without moving the visitor.
-function scroll(delta) {
-  movement.zoom(delta);
-  for (let i = 0; i < 45; i++) movement.update(1 / 60);
+const screen = v => v.clone().project(camera);
+const feet = m.feet.clone();
+for (const place of ["courtyard", "holy-place", "most-holy-place"]) {
+  m.visit(place);
+  advance(1);
+  assert.equal(m.room, place);
+  assert.equal(m.cutaway, place !== "courtyard");
+  const focus = m.observer.clone();
+  m.pan(720, 540, -80, 40, 1600, 1000);
+  advance(0.1);
+  const p = screen(focus);
+  assert(
+    Math.abs(p.x + 0.1) < 1e-5 && Math.abs(p.y + 0.08) < 1e-5,
+    "Drag follows the pointer in " + place,
+  );
+  advance(1);
+  assert(screen(focus).distanceTo(p) < 1e-6);
+  const start = camera.position.distanceTo(m.observer);
+  m.zoom(-150, 720, 540, 1600, 1000);
+  advance(1);
+  assert(camera.position.distanceTo(m.observer) < start);
+  assert(
+    Math.hypot(screen(focus).x - p.x, screen(focus).y - p.y) < 0.001,
+    "Cursor stays anchored during zoom",
+  );
+  const before = m.observer.clone();
+  // Start away from the rear stop when testing reversible movement.
+  m.keys.add("KeyS");
+  advance(0.5);
+  m.keys.clear();
+  assert(m.observer.distanceTo(before) > 2);
+  m.keys.add("KeyW");
+  advance(0.5);
+  m.keys.clear();
+  assert(m.observer.distanceTo(before) < 1e-5);
+  const bearing = camera.rotation.y;
+  m.look(100, 12);
+  advance(0.1);
+  assert.notEqual(camera.rotation.y, bearing);
+  assert(m.feet.equals(feet));
 }
-for (const room of ["holy-place", "most-holy-place"]) {
-  for (const mode of ["first", "third"]) {
-    movement.visit(room);
-    movement.switch(mode);
-    const feet = movement.observer.clone();
-    const eye = camera.position.clone();
-    const pitch = camera.rotation.x;
-    const lens = camera.fov;
-    scroll(120);
-    assert(
-      camera.position.y > eye.y + 0.3,
-      room + " scroll-out should lift the " + mode + " camera",
-    );
-    assert(camera.fov > lens);
-    assert(camera.rotation.x < pitch);
-    assert(camera.position.x > eye.x || mode === "third");
-    assert(movement.observer.equals(feet));
-    scroll(-120);
-    assert(camera.position.distanceTo(eye) < 1e-5);
-    assert(Math.abs(camera.rotation.x - pitch) < 1e-5);
-    assert(Math.abs(camera.fov - lens) < 1e-5);
-    for (let i = 0; i < 6; i++) scroll(120);
-    assert(camera.position.y < 9.35);
-    assert(
-      room === "holy-place"
-        ? camera.position.x < -10.85
-        : camera.position.x < -30.78,
-    );
-    assert(Math.abs(camera.position.z) < 4.08);
+// Reproduce advancing diagonally through the veil, then scrolling into
+// the back corner. Test both orders, since a pointer zoom moves the focus.
+for (const zoomFirst of [false, true]) {
+  m.visit("holy-place");
+  advance(1);
+  if (zoomFirst) {
+    m.keys.add("KeyE");
+    advance(1);
+    m.keys.clear();
+    assert(camera.position.distanceTo(m.observer) < 8);
+  }
+  m.keys.add("KeyW");
+  for (let i = 0; i < 150; i++) {
+    m.update(1 / 30);
+    assert(m.cutaway);
+    if (Math.abs(camera.position.x + 30) < 2) assert(!m.showCurtain(-30));
+  }
+  m.keys.clear();
+  assert.equal(m.room, "most-holy-place");
+  for (let i = 0; i < 6; i++) m.zoom(-200, 800, 500, 1600, 1000);
+  advance(1);
+  const ark = screen(new Vector3(-35, 2.5, 0));
+  assert(Math.abs(ark.x) < 1 && Math.abs(ark.y) < 1, "Keep the Ark in view");
+  const stop = m.observer.clone();
+  m.zoom(-200, 1100, 250, 1600, 1000);
+  advance(1);
+  assert(m.observer.distanceTo(stop) < 1e-6, "No drift at maximum zoom");
+  m.look(0, -500);
+  advance(0.2);
+  assert(camera.position.y >= 5.49);
+  m.pan(800, 900, 0, 800, 1600, 1000);
+  advance(0.2);
+  assert.equal(m.room, "most-holy-place");
+  m.keys.add("KeyQ");
+  advance(2);
+  m.keys.clear();
+  assert(!m.cutaway && m.far, "Zooming out releases the room limits");
+  assert(m.feet.equals(feet));
+}
+// A close view can look out of the tent while the lens is still underneath it.
+m.visit("most-holy-place");
+advance(1);
+m.look(Math.PI / 0.004, 0);
+m.observer.set(-6, 1.5, 0);
+m.update(0);
+assert(!m.framingTent && m.cutaway);
+console.log(
+  "Rear stop, veil clearance, zoom limits and exterior return passed",
+);
+m.visit("courtyard");
+advance(1);
+m.walkTo(new Vector3(-14, 0, 0));
+m.pan(450, 390, 40, 70, 980, 620);
+m.look(10, 8);
+m.keys.add("KeyW");
+advance(0.5);
+m.keys.clear();
+assert(m.walking && m.feet.x < 57);
+advance(13);
+assert(
+  m.feet.distanceTo(new Vector3(-14, 0, 0)) < 0.01,
+  "Walk via court gate, altar, basin and entrance",
+);
+m.walkTo(new Vector3(-30, 0, 3));
+advance(6);
+assert(m.feet.x < -31, "Snap to veil opening");
+m.walkTo(new Vector3(-6, 0, 0));
+advance(8);
+assert(m.feet.distanceTo(new Vector3(-6, 0, 0)) < 0.01);
+console.log("Single camera, pointer anchoring and independent routes passed");
+for (const hz of [60, 90, 120, 144]) {
+  for (const rate of [15, 30]) {
+    const clock = new FrameClock();
+    let rendered = 0;
+    for (let i = 0; i < hz * 5; i++)
+      if (clock.next((1000 * i) / hz, rate) !== undefined) rendered++;
+    assert(Math.abs(rendered - rate * 5) <= 1);
+    assert.equal(clock.next(9000, 0), undefined);
+    assert.equal(clock.next(9100, 30), 0);
   }
 }
+const quality = new Quality();
+const balanced = quality.current;
+for (let i = 0; i < 45; i++) quality.sample(51);
+assert(quality.current.scale < balanced.scale);
+for (let i = 0; i < 270; i++) quality.sample(33);
+assert.equal(quality.current, balanced);
+quality.select("high");
+for (let i = 0; i < 100; i++) quality.sample(50);
+assert(quality.current.scale > balanced.scale);
+console.log("Frame budgets, automatic scaling and manual override passed");
