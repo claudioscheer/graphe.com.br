@@ -1,5 +1,5 @@
 import { altarX, ramp } from "./altar.js";
-import { wardrobe } from "./wardrobe.js";
+import { linenWeave, wardrobe } from "./wardrobe.js";
 import {
   Access,
   loadBoundary,
@@ -563,6 +563,8 @@ export function traveler(articulated = false) {
       const angle = Math.atan2(attr.getX(i), attr.getZ(i));
       const t = attr.getY(i);
       const a = angle + t * 0.08;
+      const uv = geometry.attributes.uv;
+      uv.setXY(i, uv.getX(i) * (depth > 1 ? 2 : 5), t * 1.8);
       const radius =
         1 + fold * (Math.cos(11 * a) + 0.42 * Math.sin(17 * a + t));
       attr.setXYZ(
@@ -619,8 +621,10 @@ export function traveler(articulated = false) {
     0.66,
     0.043,
   );
+  const belt = new T.Group();
+  torso.add(belt);
   cloth(
-    torso,
+    belt,
     indigo,
     [
       [2, 0.453],
@@ -633,7 +637,7 @@ export function traveler(articulated = false) {
   );
   for (const y of [2.02, 2.125, 2.155]) {
     cloth(
-      torso,
+      belt,
       ochre,
       [
         [y, 0.465],
@@ -643,7 +647,7 @@ export function traveler(articulated = false) {
       0.015,
     );
   }
-  const knot = oval(torso, indigo, 0.29, 2.11, -0.27, 0.113, 0.095, 0.095);
+  const knot = oval(belt, indigo, 0.29, 2.11, -0.27, 0.113, 0.095, 0.095);
   knot.rotation.z = -0.3;
   const ties = new T.Group();
   if (articulated) {
@@ -652,7 +656,7 @@ export function traveler(articulated = false) {
   }
   for (const x of [0.07, 0.26]) {
     const sash = shape(
-      articulated ? ties : torso,
+      articulated ? ties : belt,
       new T.BoxGeometry(0.124, 0.75, 0.04),
       indigo,
       x + 0.12,
@@ -669,18 +673,20 @@ export function traveler(articulated = false) {
   oval(torso, hair, 0, 3.45, 0.067, 0.228, 0.281, 0.205);
   oval(torso, hair, 0, 3.249, -0.13, 0.193, 0.187, 0.168);
   oval(torso, skin, 0, 3.397, -0.274, 0.04, 0.074, 0.057);
-  oval(torso, flax, 0, 3.64, -0.005, 0.255, 0.167, 0.286);
+  const wrap = new T.Group();
+  torso.add(wrap);
+  oval(wrap, flax, 0, 3.64, -0.005, 0.255, 0.167, 0.286);
   for (let i = 0; i < 4; i++) {
-    const wrap = shape(
-      torso,
+    const fold = shape(
+      wrap,
       new T.TorusGeometry(0.232 - i * 0.006, 0.046, 10, 36),
       i % 2 ? flax : ivory,
       0,
       3.546 + i * 0.048,
       -0.006,
     );
-    wrap.rotation.set(Math.PI / 2 + 0.17, 0.18 * Math.cos(i * 2), 0);
-    wrap.scale.y = 1.16;
+    fold.rotation.set(Math.PI / 2 + 0.17, 0.18 * Math.cos(i * 2), 0);
+    fold.scale.y = 1.16;
   }
 
   const limbs = [-1, 1].map(side => {
@@ -755,6 +761,7 @@ export function traveler(articulated = false) {
   const surface = new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.94,
+    map: linenWeave,
     side: T.DoubleSide,
   });
   function bake(group: T.Group) {
@@ -766,6 +773,12 @@ export function traveler(articulated = false) {
       item.updateMatrix();
       const geometry = item.geometry.clone().applyMatrix4(item.matrix);
       const n = geometry.attributes.position.count;
+      if (
+        item.material === hair ||
+        item.material === skin ||
+        item.material === leather
+      )
+        geometry.attributes.uv.array.fill(0);
       const colors = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) item.material.color.toArray(colors, i * 3);
       geometry.setAttribute("color", new T.BufferAttribute(colors, 3));
@@ -782,6 +795,8 @@ export function traveler(articulated = false) {
     bake(arm);
     bake(foot);
   }
+  bake(wrap);
+  bake(belt);
   if (articulated) bake(ties);
   const tunic = bake(torso);
   const robe = bake(skirt);
@@ -793,7 +808,7 @@ export function traveler(articulated = false) {
   }
   robe.geometry.morphAttributes.position = [stridePose];
   robe.updateMorphTargets();
-  const dress = wardrobe(torso, tunic, robe);
+  const dress = wardrobe(torso, tunic, robe, belt, ties, wrap);
   const down = v(0, -1, 0),
     axis = v(),
     bend = v(),

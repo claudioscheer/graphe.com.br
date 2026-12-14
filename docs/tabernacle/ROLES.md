@@ -14,6 +14,22 @@ Choose **Levite** and **Assigning the loads** to compare the [Kohathite covered 
 
 Free exploration uses one participant at a time. Each occasion represents a particular interval. Changing the occasion recomputes access immediately. The model stays assembled while the visitor compares routes. The annual access exercise skips from the linen preparation to the incense entry. The basin is a navigation point for the preparation lesson. Leviticus 16:4 specifies bathing in water without naming that basin. The preparation buttons record completion within the lesson. Open [Ceremonies](CEREMONIES.md) to follow Aaron, the priests and the attendant through the annual service. Each assigned action belongs to that scene. It grants no access in free exploration.
 
+## Priestly garments
+
+Open **Garments** beside **Ceremonies**. The study starts with the visitor’s current priestly garments. Other visitors start with the high priest. Comparing garments leaves the visitor’s role, location and preparation unchanged.
+
+[![The high priest in the Portuguese garment study](roles/garments.jpg)](roles/garments.jpg)
+
+| View | What to look for | Passage |
+| --- | --- | --- |
+| [Priest](http://127.0.0.1:4173/en/tabernacle/?garments=priest) | A linen tunic and cap with an embroidered sash. The linen undergarments remain covered. | [Exodus 39:27–29](https://bible.usccb.org/bible/exodus/39) |
+| [High priest](http://127.0.0.1:4173/en/tabernacle/?garments=high-priest) | Two shoulder stones, an ephod, a square breastpiece, a gold plate on the turban and alternating bells and pomegranates around the robe. | [Exodus 28:6–38](https://bible.usccb.org/bible/exodus/28) |
+| [Day of Atonement](http://127.0.0.1:4173/en/tabernacle/?garments=linen) | Aaron wears a linen tunic, undergarments, sash and turban for the inner service. He bathes and changes back before offering the rams. | [Leviticus 16:4, 23–24](https://bible.usccb.org/bible/leviticus/16) |
+
+The [breastpiece](http://127.0.0.1:4173/en/tabernacle/?garments=high-priest&detail=breastpiece) measures one span square, or half a cubit (about 0.225 m). It has four rows of three stones. We chose the stone colors, cuts, embroidery, exact shades, footwear, number of bells and garment shapes. The plate uses modern Hebrew lettering. The model omits the names engraved on the stones and leaves the Urim and Thummim inside the breastpiece. Their appearance is uncertain.
+
+The [ordination lesson](http://127.0.0.1:4173/en/tabernacle/?ceremony=ordination&step=clothe) shows Aaron receiving the distinctive garments before his sons receive their caps and sashes. [Leviticus 8:6–13](https://bible.usccb.org/bible/leviticus/8) gives the order. The scene condenses the dressing into two changes and shows two sons to represent the group.
+
 ## Ordinary service while the camp is stationary
 
 | Perspective                    | Courtyard and bronze altar                                                                      | Holy Place, outside the veil                           | Most Holy Place, behind the veil     |

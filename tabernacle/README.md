@@ -39,6 +39,10 @@ Choose Automatic, Performance, Balanced or High in the settings. Automatic lower
 
 The day and night buttons work during inspection. Language changes retain the camera and selected object. Your lighting and quality choices persist when storage is available. Measurements show cubits and approximate meters using 0.45 m per cubit. The reconstruction notes follow the [site plan](../docs/tabernacle/ARCHITECTURE.md) and [object catalog](../docs/tabernacle/OBJECTS.md). Choose a role to try the access rules below.
 
+## Examine the garments
+
+Open **Garments** next to **Ceremonies**, or select the shirt icon on a phone. Compare the [priest](http://127.0.0.1:4173/en/tabernacle/?garments=priest), the [high priest](http://127.0.0.1:4173/en/tabernacle/?garments=high-priest) and the [Day of Atonement](http://127.0.0.1:4173/en/tabernacle/?garments=linen). Drag to rotate, scroll or pinch to zoom, and select a garment on the figure or in the panel. **Full view** restores the whole figure. Close the study to resume your visit. The [garment notes](../docs/tabernacle/ROLES.md#priestly-garments) explain the sources and reconstruction choices.
+
 ## Choose a role
 
 Press **R** or select **Observer** below the title. Choose a person and an occasion. The panel shows which areas are open, which require preparation and which are restricted. Select **Continue** to close it. The instruction at the bottom gives the next action and a passage to read. You can walk to the indicated location or use the shortcut.

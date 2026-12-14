@@ -4,7 +4,7 @@ The playable route now extends from the eastern gate through both rooms. See the
 
 ## To do after stabilization
 
-- [ ] Discuss how to show and explain priestly clothing. Compare the garments of the priests and the high priest, including the linen garments for the Day of Atonement. Identify which details the biblical text specifies and which the model reconstructs.
+- [x] Compare the [priestly garments](ROLES.md#priestly-garments) in the 3D study, including the linen garments for the Day of Atonement. Identify which details the biblical text specifies and which the model reconstructs.
 - [ ] Show how the Levites disassemble the Tabernacle for departure and assemble it again at the next camp. Follow the [departure and arrival sequence](CEREMONIES.md#departure-and-arrival) and show which tasks belong to the priests and each Levite family.
 
 ## Order of work

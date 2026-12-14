@@ -3,6 +3,7 @@ import "./ceremonies.test.mjs";
 import "./access.test.mjs";
 import "./camera.test.mjs";
 import { campLayout, sideOf, sides, names } from "./.emit/camps.js";
+import { garmentTitle, studies } from "./.emit/vestments.js";
 import { meters } from "./.emit/text.js";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -418,6 +419,44 @@ try {
   );
   await click("act-bathe");
   await click("act-dress");
+  await click("garments");
+  assert.equal(roleURL().get("garments"), "linen");
+  await click("wear-high-priest");
+  await p.locator(".garment-parts").waitFor();
+  // At full height the breastpiece lies just above center in the studio.
+  const sidePanel = await p.locator("aside").boundingBox();
+  await p.waitForFunction(() =>
+    document.querySelector("#metrics").textContent.startsWith("0 FPS"),
+  );
+  await p.mouse.move(sidePanel.x / 2, sidePanel.height * 0.38);
+  await p.locator("#hover").getByText(studies.breastpiece.title.es).waitFor();
+  await p.mouse.click(sidePanel.x / 2, sidePanel.height * 0.38);
+  await p.waitForURL(/detail=breastpiece/);
+  assert.equal(roleURL().get("detail"), "breastpiece");
+  for (const language of ["pt", "es", "en"]) {
+    await click("language");
+    await click(language);
+    assert.equal(
+      await p.locator("aside h2").innerText(),
+      garmentTitle[language],
+    );
+    assert(
+      (await p.locator("aside").innerText()).includes(
+        studies.breastpiece.text[language],
+      ),
+    );
+    assert.equal(roleURL().get("detail"), "breastpiece");
+    assert.equal(roleURL().get("role"), "high-priest");
+  }
+  await p.keyboard.press("Escape");
+  assert(!roleURL().has("garments"));
+  await click("garments");
+  assert.equal(
+    roleURL().get("garments"),
+    "linen",
+    "Inspection must preserve the prepared role",
+  );
+  await click("close");
   await click("go-entrance");
   await click("act-incense");
   await click("holy-place", "#notice");
@@ -514,6 +553,20 @@ try {
   await p.waitForURL(/step=prepare/);
   await click("leave");
   await p.setViewportSize({ width: 390, height: 824 });
+  await button(p, "garments").tap();
+  await button(p, "detail-plate").tap();
+  await p.reload();
+  await p.locator("aside").getByText(studies.plate.text.es).waitFor();
+  await button(p, "wear-priest").tap();
+  await button(p, "detail-sash").tap();
+  assert.equal(roleURL().get("detail"), "sash");
+  assert(
+    await p.locator("aside").evaluate(el => el.scrollWidth <= el.clientWidth),
+  );
+  await button(p, "close").tap();
+  console.log(
+    "Garment picking, preparation, translation, touch and deep links passed",
+  );
   await button(p, "ceremonies").tap();
   await p.locator("#lesson").selectOption("burnt");
   await p.locator("#assignment").selectOption("israelite");

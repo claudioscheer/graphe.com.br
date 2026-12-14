@@ -24,11 +24,12 @@ type Shot = [
   number,
   number,
 ];
-const shots: Record<Site | "glory" | "ascent", Shot> = {
+const shots: Record<Site | "glory" | "ascent" | "clothe", Shot> = {
   entrance: [-4, 0, west, 6.3, 4.15, 6.5, -0.75, 1.74, -0.91],
   basin: [6.72, 0, west, 6, 4.65, 2.85, 0, 1.79, -0.94],
   altar: [26.65, 0, west, 8, 5.1, 6.4, -0.24, 1.98, -2.36],
   ascent: [altarX, ramp.top + 0.57, 0, 10.95, 7.6, 0.6, 0, 3.5, -1.23],
+  clothe: [-4, 0, west, 3.9, 4.1, 8.6, 0.45, 1.86, -1.52],
   glory: [27.25, 0, west, 10.45, 7.45, 7.15, 0.66, 1.65, -1.25],
   camp: [89, 0, -west, 5.5, 3.66, 6, 0.5, 1.78, -0.45],
   outside: [131, 31, -west, 6.8, 2.75, 7.2, -0.64, 1.62, -1.75],
@@ -40,6 +41,7 @@ const shots: Record<Site | "glory" | "ascent", Shot> = {
   gate: [9, -7, west, 21, 19, 22, 0, 4, -26],
 };
 function shot(run: Run) {
+  if (run.step.id === "clothe") return shots.clothe;
   return shots[
     ascending(run)
       ? "ascent"
@@ -163,6 +165,7 @@ export class Stage {
     this.root.rotation.y = angle;
     this.root.visible = true;
     const climb = ascending(run);
+    this.marker.position.x = run.step.id === "clothe" ? -1.78 : 0;
     this.marker.position.y = 0.032 + (climb ? rampHeight(z) : 0);
     this.marker.rotation.x = climb ? Math.atan(ramp.height / ramp.run) : 0;
     if (site === "altar") this.offerings.place(this.root);
@@ -222,6 +225,16 @@ export class Stage {
     }
     const crowd = run.lesson.id === "ordination" || run.lesson.id === "eighth";
     this.assistants.forEach((person, i) => {
+      if (run.step.id === "clothe") {
+        person.body.visible = true;
+        person.body.position.set(
+          i === 0 ? 0 : i === 1 ? -1.82 : 1.82,
+          0,
+          -2.25,
+        );
+        person.body.rotation.set(0, Math.PI + person.body.position.x * 0.16, 0);
+        return;
+      }
       if (run.step.id === "glory") {
         // Arrange the witnesses in an arc facing the altar. Leave space
         // ahead of every person for the bow and the projecting poles.
@@ -285,6 +298,21 @@ export class Stage {
         (visual === "linen") === this.dressed ? "linen" : "high-priest",
       );
     }
+    // Leviticus 8:7–13. Show the tunics first, then Aaron’s regalia
+    // and the caps and sashes of his sons. Derive the changes from the
+    // lesson clock so seeking and participation share the same poses.
+    if (run.step.id === "clothe") {
+      const seconds = run.waiting ? 0 : reduced ? run.duration : run.elapsed;
+      this.assistants.forEach((helper, i) => {
+        helper.dress(
+          seconds < (i === 0 ? 1.8 : 3.9)
+            ? "tunic"
+            : i === 0
+              ? "high-priest"
+              : "priest",
+        );
+      });
+    }
     const send = visual === "send";
     const path = send ? -5 * smoothstep(run.elapsed, 0, run.duration) : 0;
     const climb = ascending(run);
@@ -296,6 +324,7 @@ export class Stage {
           ? run.stride * (1 - smoothstep(run.elapsed, 0, 1.58))
           : 0.65 * (1 - smoothstep(run.elapsed, 0, 1.14))
         : path;
+    this.actor.body.position.x = run.step.id === "clothe" ? -1.78 : 0;
     this.actor.body.position.z = z;
     if (site === "outside")
       this.actor.body.position.y =
@@ -330,11 +359,13 @@ export class Stage {
               : 0;
     const arms = hold ? 0.55 + 0.45 * action : action;
     this.actor.body.rotation.y =
-      visual === "bless"
-        ? Math.PI * action
-        : site === "entrance" && (visual === "bull" || visual === "lots")
-          ? 0.55 * action
-          : 0;
+      run.step.id === "clothe"
+        ? -0.66
+        : visual === "bless"
+          ? Math.PI * action
+          : site === "entrance" && (visual === "bull" || visual === "lots")
+            ? 0.55 * action
+            : 0;
     this.actor.animate(
       walk,
       delta,
@@ -384,6 +415,7 @@ export class Stage {
         .set(0, height, depth)
         .applyAxisAngle(T.Object3D.DEFAULT_UP, this.actor.body.rotation.y);
       item.position.z += z;
+      item.position.x += this.actor.body.position.x;
       item.rotation.x = -1.04 * angle;
       if (pouring && angle > 0.7) {
         this.pour.visible = true;

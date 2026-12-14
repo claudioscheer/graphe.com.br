@@ -1542,3 +1542,122 @@ aside .rail:first-child span {
 #popup .lesson-choices [data-action="watch"]:hover {
   background: #6a4620;
 }
+
+/* Priestly garments */
+#ceremonies {
+  display: flex;
+  gap: 8px;
+}
+.garment-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px -10px 20px 0;
+}
+.garment-heading h2 {
+  font-size: clamp(26px, 2.4vw, 38px);
+  padding: 0;
+}
+.garment-choices {
+  display: grid;
+  gap: 5px;
+}
+.garment-choices button {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+  padding: 6px 12px;
+}
+.swatch {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  border: 1px solid #5b432633;
+  background: linear-gradient(140deg, #fff9e5, #dcccad);
+}
+.swatch.high-priest {
+  background: repeating-linear-gradient(
+    55deg,
+    #234585 0 6px,
+    #e0ae52 6px 8px,
+    #873854 8px 13px,
+    #e0ae52 13px 15px
+  );
+}
+.swatch.priest {
+  background: linear-gradient(
+    165deg,
+    #fffaea 36%,
+    #773b68 36% 45%,
+    #284776 45% 55%,
+    #9e3637 55% 64%,
+    #ede0c4 64%
+  );
+}
+.garment-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.garment-parts button {
+  font-size: 14px;
+  padding: 6px 12px;
+  min-height: 38px;
+  background: #eae0ce;
+}
+aside :is(.garment-choices, .garment-parts) button[aria-pressed="true"] {
+  color: var(--ivory);
+  background: #382e23;
+}
+aside article h3:first-child {
+  margin: 18px 0 4px;
+  font:
+    500 26px/1.15 Fraunces,
+    serif;
+}
+aside article .reference {
+  margin: 5px 0 12px;
+}
+@media (max-width: 950px) {
+  #ceremonies [data-action="garments"] span {
+    display: none;
+  }
+  #ceremonies [data-action="garments"] {
+    padding: 0;
+  }
+}
+@media (max-width: 760px) {
+  .garment-heading {
+    margin: 0 -8px 10px 0;
+    align-items: center;
+  }
+  .garment-choices {
+    display: flex;
+    gap: 4px;
+  }
+  .garment-choices button {
+    font-size: 13px;
+    flex: 1;
+    padding: 5px;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+  }
+  .garment-choices .swatch {
+    display: none;
+  }
+  .garment-parts {
+    padding: 10px 0;
+    gap: 5px;
+  }
+  .garment-parts button {
+    font-size: 13px;
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+}

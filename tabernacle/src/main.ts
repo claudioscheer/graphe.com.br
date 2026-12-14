@@ -61,7 +61,17 @@ import {
 } from "./text.js";
 import { rooms, sections, studyPlace, isPlace, type Place } from "./rooms.js";
 import { Player } from "./ceremonies/player.js";
-import type { View } from "./view.js";
+import type { View, Inspection } from "./view.js";
+import {
+  garmentTitle,
+  outfits,
+  topics,
+  studies,
+  readGarments,
+  type Outfit,
+  type Detail,
+} from "./vestments.js";
+import { garmentButton, garmentPanel } from "./vestment-panel.js";
 
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<E>(selector)!;
@@ -98,10 +108,13 @@ const t = (key: Label) => ui[key][lang];
 const player = new Player();
 let priorNight = false;
 let destination: Place = "courtyard";
-function path(id?: Id) {
+function path(id?: Inspection) {
   const params = new URLSearchParams();
   if (destination !== "courtyard") params.set("place", destination);
-  if (id) params.set("object", id);
+  if (id === "garments" && view) {
+    params.set("garments", view.outfit);
+    if (view.detail !== view.outfit) params.set("detail", view.detail);
+  } else if (id) params.set("object", id);
   if (player.run) {
     params.set("ceremony", player.run.lesson.id);
     params.set("step", player.run.step.id);
@@ -117,7 +130,11 @@ function header() {
   document.documentElement.lang = lang === "pt" ? "pt-BR" : lang;
   $("h1").textContent = t("title");
   document.title =
-    (view?.selected ? catalog[view.selected].name[lang] + " · " : "") +
+    (view?.selected
+      ? (view.selected === "garments"
+          ? garmentTitle[lang]
+          : catalog[view.selected].name[lang]) + " · "
+      : "") +
     t("title") +
     " · Graphe";
   $("link[rel=canonical]").setAttribute(
@@ -125,8 +142,19 @@ function header() {
     "https://graphe.com.br" + routes[lang],
   );
   $("#ref").textContent = "Graphe   /   " + t("ex") + " 25–40";
-  canvas.setAttribute("aria-label", t("orientation") + ". " + t("help"));
-  $("#ceremonies").innerHTML = view ? player.trigger(lang) : "";
+  canvas.setAttribute(
+    "aria-label",
+    view?.selected === "garments"
+      ? garmentTitle[lang] +
+          " · " +
+          studies[view.detail].title[lang] +
+          ". " +
+          t("rotate")
+      : t("orientation") + ". " + t("help"),
+  );
+  $("#ceremonies").innerHTML = view
+    ? garmentButton(lang) + player.trigger(lang)
+    : "";
   tools.innerHTML =
     (view
       ? pieces([
@@ -342,7 +370,11 @@ function overlay() {
     mark.ariaLabel = catalog[k].name[lang];
     mark.dataset.name = catalog[k].name[lang];
   }
-  if (id) {
+  if (id === "garments") {
+    panel.innerHTML = garmentPanel(view.outfit, view.detail, lang);
+    panel.setAttribute("aria-label", garmentTitle[lang]);
+    panel.scrollTop = 0;
+  } else if (id) {
     const item = catalog[id];
     const place = studyPlace(id);
     const reveal = t(view.lidOpen ? "cover" : "tablets");
@@ -405,6 +437,8 @@ function overlay() {
       "</div>";
     panel.scrollTop = 0;
     panel.setAttribute("aria-label", item.name[lang]);
+  }
+  if (id) {
     footer.innerHTML = pieces([
       btn("out", t("zoom") + " −", Minus),
       "<span>" + icon(Rotate3D) + t("rotate") + "</span>",
@@ -662,13 +696,24 @@ function menu(key = "") {
   alignLanguageMenu();
   pop.querySelector("button")?.focus({ preventScroll: true });
 }
-function inspect(id?: Id, historyChange = true) {
+function inspect(
+  id?: Inspection,
+  historyChange = true,
+  clothes?: { outfit: Outfit; detail: Detail },
+) {
   if (!view) return;
   if (hidden) toggleHide();
   menu();
   hideTip();
   if (!view.selected && id) focusBefore = document.activeElement as HTMLElement;
-  if (id !== view.selected) view.inspect(id);
+  if (id === "garments" && clothes) {
+    if (
+      view.selected !== id ||
+      view.outfit !== clothes.outfit ||
+      view.detail !== clothes.detail
+    )
+      view.showGarments(clothes.outfit, clothes.detail);
+  } else if (id !== view.selected) view.inspect(id);
   if (historyChange) history.pushState(null, "", path(id));
   draw();
   const focus = id
@@ -747,8 +792,9 @@ function restore() {
     }
   }
   endLesson();
-  const valid = ids.find(item => item === id);
-  inspect(valid, false);
+  const clothes = readGarments(params);
+  const valid = clothes ? "garments" : ids.find(item => item === id);
+  inspect(valid, false, clothes);
   if (view && location.search !== new URL(path(valid), location.origin).search)
     history.replaceState(null, "", path(valid));
   if (!view) {
@@ -799,6 +845,23 @@ function dispatch(action: string) {
   }
   if (view) {
     const m = view.movement;
+    if (action === "garments") {
+      const outfit = outfits.find(o => o === m.access.outfit) ?? "high-priest";
+      return inspect("garments", true, { outfit, detail: outfit });
+    }
+    if (view.selected === "garments") {
+      const outfit = outfits.find(o => action === "wear-" + o);
+      const detail = topics[view.outfit].find(d => action === "detail-" + d);
+      if (outfit || detail) {
+        view.showGarments(outfit ?? view.outfit, detail ?? outfit);
+        history.replaceState(null, "", path("garments"));
+        draw();
+        panel
+          .querySelector<HTMLButtonElement>('[data-action="' + action + '"]')
+          ?.focus();
+        return;
+      }
+    }
     const role = roles.find(r => "as-" + r === action);
     const occasion = occasions.find(s => "scene-" + s === action);
     if (role || occasion || action === "restart") {
@@ -939,7 +1002,11 @@ function dispatch(action: string) {
     return;
   }
   if (action === "close") return inspect();
-  if (action === "next" || action === "prev")
+  if (
+    view.selected &&
+    view.selected !== "garments" &&
+    (action === "next" || action === "prev")
+  )
     return inspect(
       ids[
         (ids.indexOf(view.selected!) +
@@ -1200,17 +1267,20 @@ canvas.onpointermove = e => {
   } else if (
     !player.run &&
     e.pointerType === "mouse" &&
-    !view.selected &&
+    (!view.selected || view.selected === "garments") &&
     !hidden &&
     performance.now() - previousHover > 35
   ) {
     previousHover = performance.now();
-    hover = view.pick(x, y);
-    if (!hover) return hideTip();
+    const detail = view.pickGarment(x, y);
+    hover = view.selected ? undefined : view.pick(x, y);
+    if (!hover && !detail) return hideTip();
     canvas.style.cursor = "pointer";
-    tip.textContent = isCamp(hover)
-      ? campTitle(hover, lang)
-      : catalog[hover].name[lang];
+    tip.textContent = hover
+      ? isCamp(hover)
+        ? campTitle(hover, lang)
+        : catalog[hover].name[lang]
+      : studies[detail!].title[lang];
     tip.hidden = false;
     tip.style.left = Math.min(innerWidth - tip.offsetWidth - 12, x + 14) + "px";
     tip.style.top = Math.max(8, y - 45) + "px";
@@ -1230,6 +1300,11 @@ canvas.onpointerup = e => {
     return;
   }
   if (hidden) return toggleHide();
+  if (view.selected === "garments") {
+    const part = view.pickGarment(e.clientX, e.clientY);
+    if (part) dispatch("detail-" + part);
+    return;
+  }
   if (view.selected) return;
   if (player.run) {
     if ($("#reading").hidden && player.run.waiting && !player.run.ready)

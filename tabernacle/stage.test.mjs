@@ -84,6 +84,53 @@ try {
   console.log(
     "Ceremony markers, approach, action, zoom and exit passed at five screen sizes",
   );
+  const wearing = ({ body }) => {
+    const names = [];
+    body.traverseVisible(o => {
+      if (o.isMesh && o.name) names.push(o.name);
+    });
+    return names.sort();
+  };
+  const regalia = [
+    "sash",
+    "ephod",
+    "breastpiece",
+    "plate",
+    "ribbon",
+    "hem",
+  ].sort();
+  const ordination = new Run(lessons.find(l => l.id === "ordination"));
+  for (const seconds of [0, 2.5, 5, 0]) {
+    ordination.elapsed = seconds;
+    stage.frame(ordination, 0);
+    assert.deepEqual(
+      wearing(stage.assistants[0]),
+      seconds < 1.8 ? [] : regalia,
+    );
+    assert.deepEqual(
+      wearing(stage.assistants[1]),
+      seconds < 3.9 ? [] : ["cap", "sash"],
+    );
+  }
+  const annual = new Run(lessons.find(l => l.id === "atonement"));
+  for (const [id, seconds, expected] of [
+    ["prepare", 0, regalia],
+    ["prepare", 4, ["sash"]],
+    ["household", 0, ["sash"]],
+    ["change", 0, ["sash"]],
+    ["change", 4, regalia],
+    ["rams", 0, regalia],
+  ]) {
+    annual.seek(annual.lesson.steps.findIndex(s => s.id === id));
+    annual.elapsed = seconds;
+    stage.frame(annual, 0);
+    assert.deepEqual(wearing(stage.actor), expected, id);
+  }
+  assert.equal(
+    stage.actor.body.getObjectByName("hem").morphTargetInfluences,
+    stage.actor.joints.robe.morphTargetInfluences,
+  );
+  console.log("Ordination, linen changes and moving robe trim passed");
   const { drops, rings, water } = stage.gestures;
   const matrix = new T.Matrix4();
   for (const [lessonId, stepId] of [

@@ -10,11 +10,26 @@ import * as T from "three/webgpu";
 import { desert } from "./desert.js";
 import type { Stage, FrameBounds } from "./ceremonies/stage.js";
 import type { Run } from "./ceremonies/run.js";
-import { Movement } from "./movement.js";
+import type { Detail, Outfit } from "./vestments.js";
+import { Movement, traveler } from "./movement.js";
 import type { loadAssets } from "./assets.js";
 import { ids, type Id } from "./text.js";
 
+export type Inspection = Id | "garments";
 const V = T.Vector3;
+const front = -Math.PI / 2;
+// Focus height, radius, tilt and turn in the inspection studio.
+const portraits: Partial<Record<Detail, [number, number, number, number]>> = {
+  plate: [3.555, 0.308, 0.02, 0],
+  tunic: [1.68, 1.35, 0.04, 0.32],
+  cap: [3.55, 0.39, 0.17, 0.49],
+  turban: [3.55, 0.39, 0.17, 0.49],
+  ephod: [2.75, 0.76, 0.55, 0.47],
+  breastpiece: [2.575, 0.49, 0, 0],
+  hem: [0.47, 0.685, 0.02, 0.23],
+  sash: [1.95, 0.68, 0.09, -0.23],
+  "linen-sash": [1.95, 0.68, 0.09, -0.23],
+};
 const anchors: Record<Id, T.Vector3> = {
   "east-gate": new V(50, 6, 0),
   court: new V(-20, 6, 25),
@@ -197,7 +212,47 @@ export class View {
   private elapsed = 0;
   private daylight = 1;
   private reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  selected?: Id;
+  selected?: Inspection;
+  private figure?: ReturnType<typeof traveler>;
+  outfit: Outfit = "high-priest";
+  detail: Detail = "high-priest";
+  showGarments(outfit: Outfit, detail: Detail = outfit) {
+    this.outfit = outfit;
+    this.detail = detail;
+    this.inspect("garments");
+  }
+  pickGarment(x: number, y: number): Detail | undefined {
+    if (this.selected !== "garments" || !this.figure) return;
+    this.ray.setFromCamera(
+      new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight),
+      this.orbit,
+    );
+    this.ray.near = 0;
+    const hit = this.ray
+      .intersectObject(this.figure.body, true)
+      .find(({ object }) => {
+        for (let node: T.Object3D | null = object; node; node = node.parent)
+          if (!node.visible) return false;
+        return true;
+      });
+    if (!hit) return;
+    const h = hit.point.y - this.figure.body.position.y;
+    if (h < 0.19 || (h > 3.2 && h <= 3.48)) return;
+    if (h > 3.48)
+      return this.outfit === "priest"
+        ? "cap"
+        : this.outfit === "linen"
+          ? "turban"
+          : "plate";
+    if (this.outfit === "high-priest") {
+      if (h < 1.96) return "hem";
+      if (hit.object.name === "breastpiece" && h < 2.88) return "breastpiece";
+      return "ephod";
+    }
+    if (hit.object.name === "sash")
+      return this.outfit === "priest" ? "sash" : "linen-sash";
+    return "tunic";
+  }
   night = false;
   constructor(
     public renderer: T.Renderer,
@@ -283,7 +338,7 @@ export class View {
       innerHeight,
     );
   }
-  inspect(id?: Id) {
+  inspect(id?: Inspection) {
     this.movement.stop();
     this.motion.clear();
     this.display.clear();
@@ -291,6 +346,22 @@ export class View {
     this.lid = undefined;
     this.lidOpen = false;
     if (!id) return;
+    if (id === "garments") {
+      this.figure ??= traveler(true);
+      const figure = this.figure;
+      figure.dress(this.outfit);
+      figure.animate(0, 0, 0.03, 0.07);
+      const [height, radius, tilt, turn] = portraits[this.detail] ?? [
+        1.92, 2.04, 0.04, 0.12,
+      ];
+      figure.body.position.y = -height;
+      this.radius = radius;
+      this.pitch = tilt;
+      this.yaw = front + turn;
+      this.distance = 1;
+      this.display.add(figure.body);
+      return;
+    }
     let model = this.studies.get(id);
     if (!model) {
       model = new T.Group();
@@ -369,7 +440,9 @@ export class View {
     this.pitch = T.MathUtils.clamp(this.pitch + dy * 0.005, -1.52, 1.52);
     this.distance = T.MathUtils.clamp(
       this.distance * Math.exp(0.001 * zoom),
-      0.26,
+      this.selected === "garments"
+        ? Math.max(0.42, 0.79 / (this.radius * 4.25))
+        : 0.26,
       2,
     );
   }
@@ -480,8 +553,11 @@ export class View {
       if (this.selected === "lampstand" && this.displayLamp)
         flicker(this.displayLamp, this.elapsed);
       this.updateOrbit(dt);
+      const widthFactor =
+        this.selected === "garments" && this.detail === this.outfit ? 0.52 : 1;
       this.orbit.position.setFromSphericalCoords(
-        (this.radius * 4.25 * this.distance) / Math.min(1, this.orbit.aspect),
+        (this.radius * 4.25 * this.distance) /
+          Math.min(1, this.orbit.aspect / widthFactor),
         Math.PI / 2 - this.pitch,
         Math.PI / 2 - this.yaw,
       );
