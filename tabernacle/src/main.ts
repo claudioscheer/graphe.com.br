@@ -169,7 +169,7 @@ function applyChoice(choice: Choice, stay = false) {
 pop.addEventListener("change", event => {
   const control = event.target;
   if (!view || !(control instanceof HTMLSelectElement)) return;
-  if (control.id === "assignment") return;
+  if (control.id === "assignment") return player.assign(control.value);
   if (control.id === "lesson") {
     player.choose(control.value);
     pop.innerHTML = player.menu(lang);
@@ -769,10 +769,7 @@ function dispatch(action: string) {
     action === "participate" ||
     action === "transcript"
   ) {
-    const who =
-      action === "participate"
-        ? $<HTMLSelectElement>("#assignment").value
-        : undefined;
+    const who = action === "participate" ? player.participant : undefined;
     menu();
     beginLesson(who);
     if (action === "transcript") player.command("read-lesson");
@@ -1285,7 +1282,7 @@ async function start() {
           history.replaceState(null, "", path());
         }
       }
-      view.frame(dt);
+      view.frame(dt, player.bounds);
       locationInfo();
       if (!dimensions.hidden && !hidden && !view.selected)
         view.study.positionRulers(dimensions);

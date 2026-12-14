@@ -7,7 +7,7 @@ import { markerRooms, isSection, type Place, type Section } from "./rooms.js";
 import { Motion } from "./motion.js";
 import * as T from "three/webgpu";
 import { desert } from "./desert.js";
-import { Stage } from "./ceremonies/stage.js";
+import { Stage, type FrameBounds } from "./ceremonies/stage.js";
 import type { Run } from "./ceremonies/run.js";
 import { Movement } from "./movement.js";
 import { structures } from "./structures.js";
@@ -383,7 +383,7 @@ export class View {
       }
     }
   }
-  frame(dt: number) {
+  frame(dt: number, bounds?: FrameBounds) {
     const day = (this.daylight = T.MathUtils.lerp(
       this.daylight,
       this.night ? 0 : 1,
@@ -420,7 +420,7 @@ export class View {
       this.renderer.render(this.study.scene, this.study.camera);
       return;
     }
-    if (this.run) this.stage!.frame(this.run, dt);
+    if (this.run) this.stage!.frame(this.run, dt, bounds);
     else this.movement.update(dt);
     const activeCamera = this.run ? this.stage!.camera : this.camera;
     this.sun.color.setRGB(0.32 + 0.68 * day, 0.49 + 0.41 * day, 1 - 0.25 * day);

@@ -2,6 +2,10 @@
 
 The playable route now extends from the eastern gate through both rooms. See the [courtyard checks](courtyard/README.md) and [interior checks](interior/README.md). The [role selector and access checks](ROLES.md) cover six perspectives and nine occasions. The [ceremony player](CEREMONIES.md) covers thirteen lessons. Departure and arrival are still planned.
 
+## To do after stabilization
+
+- [ ] Show how the Levites disassemble the Tabernacle for departure and assemble it again at the next camp. Follow the [departure and arrival sequence](CEREMONIES.md#departure-and-arrival) and show which tasks belong to the priests and each Levite family.
+
 ## Order of work
 
 | Stage                                 | Deliverable                                                                                  | How we check it                                                                                        |

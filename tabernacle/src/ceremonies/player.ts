@@ -16,7 +16,14 @@ import {
 import { btn } from "../buttons.js";
 import { catalog, ui, type Lang } from "../text.js";
 import { words } from "../role-text.js";
-import { lessons, tr, type Lesson, type Site, type Visual } from "./lessons.js";
+import {
+  lessons,
+  tr,
+  type Actor,
+  type Lesson,
+  type Site,
+  type Visual,
+} from "./lessons.js";
 import { Run } from "./run.js";
 const copy = {
   ceremonies: tr("Ceremonies", "Cerimônias", "Ceremonias"),
@@ -156,8 +163,20 @@ export class Player {
   private utterance?: SpeechSynthesisUtterance;
   private lang: Lang = "en";
   private page: Lesson = lessons[0];
+  private assignment: Actor = this.page.steps[0].actor;
   private resume = false;
   private progress?: HTMLProgressElement;
+  bounds?: { top: number; bottom: number };
+  private measure = () => {
+    const title = this.panel.querySelector(".service-info");
+    const card = this.panel.querySelector(".service-card");
+    if (!title || !card || !this.reading.hidden) return;
+    this.bounds = {
+      top: title.getBoundingClientRect().bottom,
+      bottom: card.getBoundingClientRect().top,
+    };
+  };
+  private layout = new ResizeObserver(this.measure);
   run?: Run;
   constructor() {
     synth?.addEventListener("voiceschanged", () => {
@@ -222,7 +241,13 @@ export class Player {
       choices
         .map(
           key =>
-            '<option value="' + key + '">' + actors[key][lang] + "</option>",
+            '<option value="' +
+            key +
+            '"' +
+            (key === this.assignment ? " selected" : "") +
+            ">" +
+            actors[key][lang] +
+            "</option>",
         )
         .join("") +
       "</select></label>" +
@@ -233,11 +258,23 @@ export class Player {
     );
   }
   choose(id: string) {
-    this.page = lessons.find(l => l.id === id) ?? lessons[0];
+    const lesson = lessons.find(l => l.id === id) ?? lessons[0];
+    if (lesson !== this.page) {
+      this.page = lesson;
+      this.assignment = lesson.steps[0].actor;
+    }
+  }
+  assign(value: string) {
+    const step = this.page.steps.find(s => s.actor === value);
+    if (step) this.assignment = step.actor;
+  }
+  get participant() {
+    return this.assignment;
   }
   start(participant?: string, index = 0) {
     this.close();
     const role = this.page.steps.find(s => s.actor === participant)?.actor;
+    if (role) this.assignment = role;
     this.run = new Run(this.page, role, index);
     this.previous = "";
     document.body.classList.add("ceremony");
@@ -252,6 +289,8 @@ export class Player {
     this.run = undefined;
     this.panel.innerHTML = "";
     this.progress = undefined;
+    this.layout.disconnect();
+    this.bounds = undefined;
     this.reading.hidden = true;
     document.body.classList.remove("ceremony", "reading");
   }
@@ -360,6 +399,10 @@ export class Player {
         ) +
         "</div></div>";
       this.progress = this.panel.querySelector("progress")!;
+      this.layout.disconnect();
+      this.layout.observe(this.panel);
+      for (const child of this.panel.children) this.layout.observe(child);
+      this.measure();
       const control = (name: string) =>
         this.panel.querySelector<HTMLButtonElement>(
           '[data-action="' + name + '"]',
@@ -425,6 +468,12 @@ export class Player {
   private read() {
     const lang = this.lang,
       l = this.page;
+    // A translation replaces the entire transcript. Keep the reader's place
+    // even when the translated paragraphs wrap to different heights.
+    const panel = this.reading;
+    const expanded = !panel.hidden && panel.querySelector("details")?.open;
+    const fraction =
+      panel.scrollTop / Math.max(1, panel.scrollHeight - panel.clientHeight);
     this.reading.hidden = false;
     document.body.classList.add("reading");
     this.reading.innerHTML =
@@ -466,6 +515,7 @@ export class Player {
             : "connection"
       ][lang] +
       "</p></details>";
-    this.reading.scrollTop = 0;
+    if (expanded) panel.querySelector("details")!.open = true;
+    panel.scrollTop = fraction * (panel.scrollHeight - panel.clientHeight);
   }
 }

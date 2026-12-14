@@ -67,6 +67,7 @@ const beasts: Partial<Record<Visual, Animal>> = {
   goats: "goat",
   rams: "ram",
 };
+export type FrameBounds = { top: number; bottom: number };
 export class Stage {
   readonly camera = new T.PerspectiveCamera(44, 1, 0.05, 1400);
   readonly root = new T.Group();
@@ -224,7 +225,7 @@ export class Stage {
       );
     });
   }
-  frame(run: Run, dt: number) {
+  frame(run: Run, dt: number, bounds?: FrameBounds) {
     if (this.last !== run.step || this.lastRun !== run) this.setup(run);
     const { visual, site } = run.step;
     const reduced = this.reduced.matches;
@@ -360,12 +361,12 @@ export class Stage {
       visual === "bread" &&
       action < 0.67
     );
-    this.placeCamera(run);
+    this.placeCamera(run, bounds);
   }
-  private placeCamera(run: Run) {
+  private placeCamera(run: Run, bounds?: FrameBounds) {
     const [, , , cx, cy, cz, tx, ty, tz] = shots[run.step.site];
     const c = this.camera;
-    const aspect = innerWidth / innerHeight;
+
     const angle = run.indoor ? clamp(this.yaw, -0.09, 0.09) : this.yaw;
     const zoom = run.indoor ? Math.min(1, this.zoom) : this.zoom;
     // Keep the animal between the viewer and the officiant.
@@ -383,7 +384,7 @@ export class Stage {
       c.position.z += this.actor.body.position.z * 0.64;
     const target = this.focus.set(
       tx,
-      ty + (run.indoor ? 0.44 : 0),
+      ty + (run.indoor ? 0.15 : 0),
       tz + (run.waiting ? 0.65 * (1 - run.approach) : 0),
     );
     if (run.step.visual === "send") target.z += this.actor.body.position.z;
@@ -391,18 +392,14 @@ export class Stage {
     this.root.localToWorld(c.position);
     this.root.localToWorld(target);
     c.lookAt(target);
-    const fov = run.indoor ? 56 : 44;
-    const wide = innerHeight < 510 && aspect > 1;
-    c.fov = clamp(fov / Math.min(1, aspect * 0.95) + (wide ? 22 : 0), fov, 111);
-    c.setViewOffset(
-      innerWidth,
-      innerHeight,
-      0,
-      innerHeight *
-        (wide ? 0.17 : innerWidth < 710 ? 0.115 : run.indoor ? 0.04 : 0.076),
-      innerWidth,
-      innerHeight,
-    );
+    const fov = run.indoor ? 59 : run.step.site === "gate" ? 54 : 44;
+    // Compose inside the unobstructed part of the screen. Render beyond
+    // it so that the scenery still fills the space behind the controls.
+    const { top, bottom } = bounds ?? { top: 0, bottom: innerHeight };
+    const height = Math.max(1, bottom - top);
+    const aspect = innerWidth / height;
+    c.fov = clamp(fov / Math.min(1, aspect * 0.95), fov, 111);
+    c.setViewOffset(innerWidth, height, 0, -top, innerWidth, innerHeight);
     c.updateMatrixWorld();
   }
 }
