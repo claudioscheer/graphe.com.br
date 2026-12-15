@@ -3,6 +3,11 @@ import * as T from "three/webgpu";
 import { flicker } from "./furniture.js";
 import type { Id } from "./text.js";
 
+// Only gather the panels near the actual passage between the posts.
+export function curtainOpening(dx: number, dz: number) {
+  return 1 - T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.25, 2.6);
+}
+
 // Contact shadows under the fittings soften the transition to the sand floor.
 function shadows() {
   const c = document.createElement("canvas");
@@ -73,17 +78,16 @@ export function sanctuaryLighting(
     study.intensity = bright ? 66 : 36;
     for (const id of ["tent-screen", "inner-veil"] as const) {
       const fabric = objects[id];
-      const aperture = (point: T.Vector3) =>
-        1 -
-        T.MathUtils.smoothstep(Math.abs(point.x - fabric.position.x), 1.4, 4.3);
       const open =
         !closed &&
         !access.denied(
           id === "tent-screen" ? "holy-place" : "most-holy-place",
         ) &&
-        Math.abs(observer.z) < 5 &&
         observer.y < 9
-          ? aperture(observer)
+          ? curtainOpening(
+              observer.x - fabric.position.x,
+              observer.z - fabric.userData.openingZ,
+            )
           : 0;
       for (const half of fabric.children) {
         if (half.userData.curtainSide)

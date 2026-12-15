@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Key each export by tracked paths and contents, even across skipped pushes.
       - name: Identify build inputs
@@ -38,7 +38,7 @@ jobs:
 
       - name: Restore standalone website export
         id: site
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: out
           key: ${{ steps.inputs.outputs.site }}
@@ -46,7 +46,7 @@ jobs:
       # Integration and the final file checks import the compiled text module.
       - name: Restore tested Tabernacle build
         id: viewer
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             tabernacle/dist
@@ -54,9 +54,9 @@ jobs:
           key: ${{ steps.inputs.outputs.viewer }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: |
             package-lock.json
@@ -64,7 +64,7 @@ jobs:
 
       - name: Restore Next.js cache
         if: steps.site.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .next/cache
           key: ${{ runner.os }}-nextjs-${{ hashFiles('package-lock.json', 'next.config.mjs') }}
@@ -80,7 +80,7 @@ jobs:
       # Save before integration so old viewer files never enter the website cache.
       - name: Cache website export
         if: steps.site.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: out
           key: ${{ steps.inputs.outputs.site }}
@@ -101,7 +101,7 @@ jobs:
           node pages.test.mjs
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./out
 
@@ -114,4 +114,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

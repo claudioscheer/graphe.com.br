@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { PerspectiveCamera, Scene, Vector3 } from "three/webgpu";
 import { Movement } from "./.emit/movement.js";
 import { FrameClock, Quality } from "./.emit/quality.js";
+import { curtainOpening } from "./.emit/sanctuary-light.js";
+
+assert.equal(curtainOpening(3, 0), 0);
+assert.equal(curtainOpening(0, 3), 0);
+assert.equal(curtainOpening(0.85, 0.43), 1);
+assert.equal(curtainOpening(-0.85, -0.91), 1);
+assert(curtainOpening(1.8, 0) > 0 && curtainOpening(1.8, 0) < 1);
+
 const camera = new PerspectiveCamera(45, 1.6, 0.06, 1400);
 const m = new Movement(new Scene(), camera);
 function advance(seconds) {

@@ -489,17 +489,29 @@ function hanging(p: Palette, fabric: Finish, veil: boolean) {
   const group = frame.finish(veil ? -30 : -10);
   // Each half pivots at the outside jamb so it can gather for the visitor.
   const center = veil ? 0 : 1.25;
+  group.userData.openingZ = center;
+  // Lap the cloth across the seam. Flatten the two hems into separate
+  // layers so the folds cannot leave a line of sight through a closed screen.
+  const overlap = 0.2;
   for (const side of [-1, 1]) {
     const cloth = new Model();
-    const width = 5 - side * center;
-    const fold = (u: number, v: number) =>
-      0.077 * sin(14 * width * u + 1.4 * v) +
-      0.044 * cos(9 * width * u - 2.6 * v) +
-      0.036 * sin(36 * u + v);
+    const width = 5 - side * center + overlap;
+    const fold = (u: number, v: number) => {
+      const d = width * (1 - u);
+      const ripple =
+        0.077 * sin(14 * width * u + 1.4 * v) +
+        0.044 * cos(9 * width * u - 2.6 * v) +
+        0.036 * sin(36 * u + v);
+      return T.MathUtils.lerp(
+        side * 0.018,
+        ripple,
+        T.MathUtils.smoothstep(d, 2 * overlap, 2 * overlap + 0.45),
+      );
+    };
     cloth.sheet(fabric, 128, 24, veil ? [1, 2] : [width / 5, 2], (u, v) => [
       fold(u, v),
       0.045 + 9.65 * v - 0.032 * sin(PI * u),
-      -side * u * (width + 0.008),
+      -side * u * width,
     ]);
     const count = Math.round(width * 3);
     for (let j = 0; j < count; j++) {
@@ -524,7 +536,7 @@ function hanging(p: Palette, fabric: Finish, veil: boolean) {
     const half = cloth.finish(-0.35);
     half.position.z = side * 5;
     half.userData.curtainSide = side;
-    half.userData.gather = (veil ? 1.35 : 1) / width;
+    half.userData.gather = ((veil ? 1.35 : 1) + overlap) / width;
     group.add(half);
   }
   return group;
