@@ -1,5 +1,3 @@
-import { words } from "./role-text.js";
-
 const t = (en: string, pt: string, es: string) => ({ en, pt, es });
 export const garmentTitle = t(
   "Priestly garments",
@@ -9,9 +7,9 @@ export const garmentTitle = t(
 export const outfits = ["priest", "high-priest", "linen"] as const;
 export type Outfit = (typeof outfits)[number];
 export const outfitName = {
-  priest: words.priest,
-  "high-priest": words["high-priest"],
-  linen: words.atonement,
+  priest: t("Priest", "Sacerdote", "Sacerdote"),
+  "high-priest": t("High priest", "Sumo sacerdote", "Sumo sacerdote"),
+  linen: t("Day of Atonement", "Dia da Expiação", "Día de la Expiación"),
 };
 const full = t("Full view", "Corpo inteiro", "Vista completa");
 const tailoring = t(
@@ -144,7 +142,7 @@ export const studies = {
       "El efod combinaba oro, lino fino e hilos azules, púrpura y escarlata. Cada hombro llevaba una piedra con seis nombres de los hijos de Israel, en orden de nacimiento.",
     ),
     note: t(
-      "The panel shape and embroidery are inferred. The model omits the tiny engraved names.",
+      "The panel shape and embroidery are inferred. The model omits the tiny names on the shoulder stones.",
       "O formato das peças e o bordado são estimativas. O modelo omite os nomes gravados nas pedras.",
       "La forma de los paneles y el bordado son estimaciones. El modelo omite los nombres grabados en las piedras.",
     ),
@@ -158,14 +156,32 @@ export const studies = {
       "Cuatro filas de tres piedras llevaban los nombres de las tribus de Israel. El pectoral doblado medía un palmo por lado (½ codo, ≈ 0,225 m). Contenía el Urim y el Tumim.",
     ),
     note: t(
-      "The stones’ colors and cuts are illustrative. We omit the engravings and leave the Urim and Thummim unseen because their form is uncertain.",
-      "As cores e a lapidação das pedras são ilustrativas. Omitimos as inscrições. A forma do Urim e do Tumim é incerta, por isso ficam ocultos.",
-      "Los colores y la talla de las piedras son ilustrativos. Omitimos las inscripciones. La forma del Urim y el Tumim es incierta, por eso quedan ocultos.",
+      "The stones’ colors and cuts are illustrative. We engrave the names in modern Hebrew letters and leave the Urim and Thummim unseen because their form is uncertain.",
+      "As cores e a lapidação das pedras são ilustrativas. Gravamos os nomes em letras hebraicas modernas. A forma do Urim e do Tumim é incerta, por isso ficam ocultos.",
+      "Los colores y la talla de las piedras son ilustrativos. Grabamos los nombres en letras hebreas modernas. La forma del Urim y el Tumim es incierta, por eso quedan ocultos.",
+    ),
+  },
+  robe: {
+    title: t("Robe", "Manto", "Manto"),
+    ref: "Ex 28:31–32 · 39:22–23",
+    text: t(
+      "The robe of the ephod was woven entirely of blue yarn. Its opening for the head had a woven edge so that it would not tear.",
+      "O manto do éfode era todo tecido em fio azul. A abertura para a cabeça tinha uma borda tecida para que não se rasgasse.",
+      "El manto del efod estaba tejido por completo en hilo azul. La abertura para la cabeza tenía un borde tejido para que no se rasgara.",
+    ),
+    note: t(
+      "Exodus does not mention sleeves or give a length. We show a sleeveless robe that reaches the shins over the linen tunic.",
+      "Êxodo não menciona mangas nem indica o comprimento. Mostramos um manto sem mangas, até as canelas, sobre a túnica de linho.",
+      "Éxodo no menciona mangas ni indica el largo. Mostramos un manto sin mangas, hasta las espinillas, sobre la túnica de lino.",
     ),
   },
   hem: {
-    title: t("Robe and hem", "Manto e barra", "Manto y borde"),
-    ref: "Ex 28:31–35 · 39:22–26",
+    title: t(
+      "Bells and pomegranates",
+      "Sinos e romãs",
+      "Campanillas y granadas",
+    ),
+    ref: "Ex 28:33–35 · 39:24–26",
     text: t(
       "Gold bells alternated with woven pomegranates around the hem of the blue robe. The bells sounded when Aaron entered and left the sanctuary.",
       "Sinos de ouro se alternavam com romãs de fios coloridos na barra do manto azul. Os sinos soavam quando Arão entrava e saía do santuário.",
@@ -181,14 +197,31 @@ export const studies = {
 export type Detail = keyof typeof studies;
 export const topics: Record<Outfit, Detail[]> = {
   priest: ["priest", "cap", "tunic", "sash"],
-  "high-priest": ["high-priest", "plate", "ephod", "breastpiece", "hem"],
+  "high-priest": [
+    "high-priest",
+    "plate",
+    "breastpiece",
+    "ephod",
+    "robe",
+    "hem",
+  ],
   linen: ["linen", "turban", "tunic", "linen-sash"],
 };
 export function readGarments(params: URLSearchParams) {
   const outfit = outfits.find(o => o === params.get("garments"));
   if (!outfit) return;
+  const detail = topics[outfit].find(d => d === params.get("detail")) ?? outfit;
+  const stone = Number(params.get("stone"));
   return {
     outfit,
-    detail: topics[outfit].find(d => d === params.get("detail")) ?? outfit,
+    detail,
+    // The address counts the stones from one.
+    stone:
+      detail === "breastpiece" &&
+      Number.isInteger(stone) &&
+      stone > 0 &&
+      stone <= 12
+        ? stone - 1
+        : undefined,
   };
 }
