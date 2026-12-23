@@ -1,30 +1,25 @@
 import {
   BookOpen,
-  Check,
   ChevronLeft,
   ChevronRight,
   Flame,
-  MapPin,
   Pause,
   Play,
   RotateCcw,
   Volume2,
   VolumeX,
   X,
-  Footprints,
 } from "lucide";
 import { btn } from "../buttons.js";
 import { catalog, ui, type Lang } from "../text.js";
-import { words } from "../role-text.js";
-import {
-  lessons,
-  tr,
-  type Actor,
-  type Lesson,
-  type Site,
-  type Visual,
-} from "./lessons.js";
+import { lessons, tr, type Lesson, type Site } from "./lessons.js";
 import { Run } from "./run.js";
+type Label = {
+  who: Record<Lang, string>;
+  doing: Record<Lang, string>;
+  x: number;
+  y: number;
+};
 const copy = {
   ceremonies: tr("Ceremonies", "Cerimônias", "Ceremonias"),
   offerings: tr(
@@ -35,13 +30,11 @@ const copy = {
   daily: tr("Regular service", "Serviço regular", "Servicio regular"),
   special: tr("Sacred occasions", "Ocasiões sagradas", "Ocasiones sagradas"),
   watch: tr("Watch", "Assistir", "Ver"),
-  join: tr("Participate", "Participar", "Participar"),
   choose: tr("Choose a lesson", "Escolha uma lição", "Elige una lección"),
-  who: tr("Your role", "Seu papel", "Tu rol"),
   caveat: tr(
-    "Captions describe the sacrifices. The camera turns away from graphic moments. Positions and timing are reconstructed.",
-    "As legendas descrevem os sacrifícios. A câmera desvia nas cenas mais fortes. As posições e a duração são estimativas.",
-    "Los subtítulos describen los sacrificios. La cámara se aparta en los momentos gráficos. Las posiciones y los tiempos son estimaciones.",
+    "Captions describe the sacrifices. We leave out the slaughter itself. Positions, gestures and timing are reconstructed.",
+    "As legendas descrevem os sacrifícios. O abate não aparece. As posições, os gestos e a duração são estimativas.",
+    "Los subtítulos describen los sacrificios. El degüello no se muestra. Las posiciones, los gestos y los tiempos son estimaciones.",
   ),
   next: tr("Next step", "Próxima etapa", "Paso siguiente"),
   prev: tr("Previous step", "Etapa anterior", "Paso anterior"),
@@ -56,10 +49,6 @@ const copy = {
     "Sem voz local para este idioma",
     "Sin voz local para este idioma",
   ),
-  walk: tr("Walk to the mark", "Ir até a marca", "Ir a la marca"),
-  confirm: tr("Perform action", "Realizar ação", "Realizar acción"),
-  moving: tr("Walking…", "A caminho…", "En camino…"),
-  yourTurn: tr("Your turn", "Sua vez", "Tu turno"),
   complete: tr("Lesson complete", "Fim da lição", "Fin de la lección"),
   christian: tr("Christian reading", "Leitura cristã", "Lectura cristiana"),
   compare: tr("Study notes", "Notas de estudo", "Notas de estudio"),
@@ -79,40 +68,6 @@ const copy = {
     "Hebreos 8:1–6 presenta a Jesús como sumo sacerdote en el santuario celestial y relaciona la tienda terrenal con el modelo mostrado a Moisés.",
   ),
 };
-const tasks: Partial<Record<Visual, ReturnType<typeof tr>>> = {
-  lay: tr("Lay a hand", "Colocar a mão", "Poner la mano"),
-  wash: tr("Wash hands and feet", "Lavar mãos e pés", "Lavar manos y pies"),
-  lots: tr("Cast lots", "Lançar sortes", "Echar suertes"),
-  confess: tr(
-    "Confess the sins",
-    "Confessar os pecados",
-    "Confesar los pecados",
-  ),
-  send: tr("Lead the goat away", "Conduzir o bode", "Conducir al macho cabrío"),
-  bless: tr("Bless the people", "Abençoar o povo", "Bendecir al pueblo"),
-  ash: tr("Gather ashes", "Recolher as cinzas", "Recoger las cenizas"),
-  remove: tr(
-    "Finish outside camp",
-    "Concluir fora do acampamento",
-    "Terminar fuera del campamento",
-  ),
-  payment: tr(
-    "Make restitution",
-    "Fazer a restituição",
-    "Hacer la restitución",
-  ),
-  oil: tr("Tend the lamps", "Cuidar das lâmpadas", "Cuidar las lámparas"),
-  wine: tr("Pour the wine", "Derramar o vinho", "Derramar el vino"),
-  meal: tr("Share the meal", "Partilhar a refeição", "Compartir la comida"),
-  bull: tr("Present the bull", "Apresentar o novilho", "Presentar el novillo"),
-  lamb: tr("Present the sheep", "Apresentar a ovelha", "Presentar la oveja"),
-  ram: tr("Present the ram", "Apresentar o carneiro", "Presentar el carnero"),
-  goat: tr("Present the goat", "Apresentar a oferta", "Presentar la ofrenda"),
-  entry: tr("Offer incense", "Oferecer incenso", "Ofrecer incienso"),
-  cleanse: tr("Purify the altar", "Purificar o altar", "Purificar el altar"),
-  change: tr("Change garments", "Trocar as vestes", "Cambiarse de ropa"),
-  linen: tr("Put on linen", "Vestir o linho", "Vestirse de lino"),
-};
 const place: Record<Site, ReturnType<typeof tr>> = {
   entrance: tr("Tent entrance", "Entrada da tenda", "Entrada de la tienda"),
   basin: catalog["bronze-basin"].name,
@@ -131,9 +86,11 @@ const place: Record<Site, ReturnType<typeof tr>> = {
   ),
 };
 const actors = {
-  ...words,
+  israelite: tr("Worshipper", "Israelita", "Israelita"),
+  priest: tr("Priest", "Sacerdote", "Sacerdote"),
+  moses: tr("Moses", "Moisés", "Moisés"),
   "high-priest": tr("Aaron", "Arão", "Aarón"),
-  attendant: tr("Attendant", "Encarregado", "Encargado"),
+  attendant: tr("Appointed man", "Homem designado", "Hombre designado"),
 };
 const synth = window.speechSynthesis;
 function voice(lang: Lang) {
@@ -163,20 +120,21 @@ export class Player {
   private utterance?: SpeechSynthesisUtterance;
   private lang: Lang = "en";
   private page: Lesson = lessons[0];
-  private assignment: Actor = this.page.steps[0].actor;
   private resume = false;
-  private progress?: HTMLProgressElement;
+  private readonly signs = document.getElementById("people")!;
+  private readonly chips: HTMLElement[] = [];
   bounds?: { top: number; bottom: number };
   private measure = () => {
     const title = this.panel.querySelector(".service-info");
     const card = this.panel.querySelector(".service-card");
     if (!title || !card || !this.reading.hidden) return;
-    this.bounds = {
-      top: title.getBoundingClientRect().bottom,
-      bottom: card.getBoundingClientRect().top,
-    };
+    const top = title.getBoundingClientRect().bottom,
+      bottom = card.getBoundingClientRect().top;
+    // Frame the scene between the title and the caption when there is room.
+    this.bounds = bottom - top > 120 ? { top, bottom } : undefined;
   };
   private layout = new ResizeObserver(this.measure);
+  private bar?: HTMLElement;
   run?: Run;
   constructor() {
     synth?.addEventListener("voiceschanged", () => {
@@ -209,7 +167,6 @@ export class Player {
         );
       })
       .join("");
-    const choices = [...new Set(this.page.steps.map(s => s.actor))];
     return (
       '<div class="rail"><h2>' +
       copy.ceremonies[lang] +
@@ -235,47 +192,17 @@ export class Player {
       btn("watch", copy.watch[lang], Play, copy.watch[lang]) +
       btn("transcript", copy.read[lang], BookOpen, copy.read[lang]) +
       "</div>" +
-      "<label>" +
-      copy.who[lang] +
-      '<select id="assignment">' +
-      choices
-        .map(
-          key =>
-            '<option value="' +
-            key +
-            '"' +
-            (key === this.assignment ? " selected" : "") +
-            ">" +
-            actors[key][lang] +
-            "</option>",
-        )
-        .join("") +
-      "</select></label>" +
-      btn("participate", copy.join[lang], Footprints, copy.join[lang]) +
       "<small>" +
       copy.caveat[lang] +
       "</small>"
     );
   }
   choose(id: string) {
-    const lesson = lessons.find(l => l.id === id) ?? lessons[0];
-    if (lesson !== this.page) {
-      this.page = lesson;
-      this.assignment = lesson.steps[0].actor;
-    }
+    this.page = lessons.find(l => l.id === id) ?? lessons[0];
   }
-  assign(value: string) {
-    const step = this.page.steps.find(s => s.actor === value);
-    if (step) this.assignment = step.actor;
-  }
-  get participant() {
-    return this.assignment;
-  }
-  start(participant?: string, index = 0) {
+  start(index = 0) {
     this.close();
-    const role = this.page.steps.find(s => s.actor === participant)?.actor;
-    if (role) this.assignment = role;
-    this.run = new Run(this.page, role, index);
+    this.run = new Run(this.page, index);
     this.previous = "";
     document.body.classList.add("ceremony");
     return this.run;
@@ -288,7 +215,8 @@ export class Player {
     this.resume = false;
     this.run = undefined;
     this.panel.innerHTML = "";
-    this.progress = undefined;
+    this.signs.textContent = "";
+    this.chips.length = 0;
     this.layout.disconnect();
     this.bounds = undefined;
     this.reading.hidden = true;
@@ -317,7 +245,7 @@ export class Player {
     };
     synth.speak(u);
   }
-  update(lang: Lang, dt: number, direction: number) {
+  update(lang: Lang, dt: number) {
     const r = this.run;
     if (!r) return;
     if (this.lang !== lang) {
@@ -325,34 +253,15 @@ export class Player {
       this.stopVoice();
       if (!this.reading.hidden) this.read();
     }
-    r.tick(dt, direction, !!this.utterance);
+    r.tick(dt, !!this.utterance);
     this.narrate();
-    const key = [
-      lang,
-      r.index,
-      r.ready,
-      r.walking,
-      r.waiting,
-      r.playing,
-      r.ended,
-      this.audio,
-    ].join();
+    const key = [lang, r.index, r.playing, r.ended, this.audio].join();
     if (this.previous !== key) {
       this.previous = key;
       const t = (key: keyof typeof copy) => copy[key][lang];
       const step = r.step;
       const play = r.ended ? "replay" : r.playing ? "pause" : "play";
       const local = voice(lang);
-      const lead = r.ended
-        ? t("complete")
-        : r.waiting
-          ? t("yourTurn")
-          : r.participant
-            ? t("join") + " · " + actors[r.participant][lang]
-            : t("watch");
-      const task = r.ready
-        ? (tasks[step.visual] ?? copy.confirm)[lang]
-        : t(r.walking ? "moving" : "walk");
       const focused = this.panel.contains(document.activeElement)
         ? (document.activeElement as HTMLElement).dataset.action
         : undefined;
@@ -363,12 +272,10 @@ export class Player {
         btn("leave", t("exit"), X, t("exit")) +
         "</div>" +
         '<div class="service-card"><div class="byline"><strong>' +
-        lead +
+        (r.ended
+          ? t("complete")
+          : r.index + 1 + " / " + r.lesson.steps.length) +
         "</strong> · " +
-        (r.index + 1) +
-        " / " +
-        r.lesson.steps.length +
-        " · " +
         passage(step.passage, lang) +
         "</div>" +
         "<h2>" +
@@ -378,7 +285,28 @@ export class Player {
         '</h2><p aria-live="polite">' +
         step.caption[lang] +
         "</p>" +
-        '<progress max="1" value="0"></progress><div class="transport">' +
+        '<div class="chapters">' +
+        r.lesson.steps
+          .map(
+            (s, i) =>
+              '<button data-action="step-' +
+              i +
+              '" title="' +
+              (i + 1) +
+              ". " +
+              place[s.site][lang] +
+              '" aria-label="' +
+              (i + 1) +
+              ". " +
+              place[s.site][lang] +
+              '"' +
+              (i === r.index ? ' aria-current="step"' : "") +
+              '><i style="scale:' +
+              (i < r.index || r.ended ? 1 : 0) +
+              ' 1"></i></button>',
+          )
+          .join("") +
+        '</div><div class="transport">' +
         btn("restart-lesson", t("replay"), RotateCcw) +
         btn("previous-step", t("prev"), ChevronLeft) +
         btn(
@@ -386,9 +314,7 @@ export class Player {
           t(play),
           r.ended ? RotateCcw : r.playing ? Pause : Play,
         ) +
-        (r.waiting
-          ? btn("do-step", task, r.ready ? Check : MapPin, task)
-          : btn("next-step", t("next"), ChevronRight)) +
+        btn("next-step", t("next"), ChevronRight) +
         btn("read-lesson", t("read"), BookOpen) +
         btn(
           "narrate",
@@ -398,7 +324,7 @@ export class Player {
           this.audio && !!local,
         ) +
         "</div></div>";
-      this.progress = this.panel.querySelector("progress")!;
+      this.bar = this.panel.querySelector('[aria-current="step"] i')!;
       this.layout.disconnect();
       this.layout.observe(this.panel);
       for (const child of this.panel.children) this.layout.observe(child);
@@ -409,20 +335,75 @@ export class Player {
         )!;
       control("previous-step").disabled = r.index === 0;
       control("narrate").disabled = !local;
-      if (!r.waiting) control("next-step").disabled = r.ended;
+      control("next-step").disabled = r.ended;
       if (focused) control(focused)?.focus({ preventScroll: true });
     }
-    const amount = (r.index + r.fraction) / r.lesson.steps.length;
-    if (this.progress && this.progress.value !== amount)
-      this.progress.value = amount;
+    if (this.bar && !r.ended)
+      this.bar.style.scale = r.fraction.toFixed(3) + " 1";
+  }
+  // Name everyone on stage and say what they are doing, above their heads.
+  name(labels: Label[], lang: Lang) {
+    const placed: { x: number; y: number; half: number }[] = [];
+    const wide = innerWidth > 760;
+    const tall = wide ? 50 : 44;
+    const top = this.bounds?.top ?? 70,
+      bottom = this.bounds?.bottom ?? innerHeight;
+    // The nearest figure keeps its place. The others make room.
+    const order = labels
+      .filter(
+        l => l.x > 8 && l.x < innerWidth - 8 && l.y > top - 60 && l.y < bottom,
+      )
+      .sort((a, b) => b.y - a.y);
+    order.forEach((label, i) => {
+      let chip = this.chips[i];
+      if (!chip) {
+        chip = document.createElement("div");
+        chip.append(
+          document.createElement("strong"),
+          document.createElement("span"),
+        );
+        this.signs.append(chip);
+        this.chips.push(chip);
+      }
+      const [who, doing] = chip.children;
+      if (who.textContent !== label.who[lang])
+        who.textContent = label.who[lang];
+      if (doing.textContent !== label.doing[lang])
+        doing.textContent = label.doing[lang];
+      const letters = Math.max(
+        label.who[lang].length,
+        label.doing[lang].length,
+      );
+      const half = Math.min(wide ? 105 : 74, letters * (wide ? 3.6 : 3.1) + 15);
+      const inside = (x: number) =>
+        Math.max(half + 8, Math.min(innerWidth - half - 8, x));
+      const ceiling = top + tall + 6;
+      let x = inside(label.x),
+        y = Math.max(ceiling, Math.min(bottom - 8, label.y));
+      for (const p of placed) {
+        const room = half + p.half + 5;
+        if (Math.abs(p.x - x) >= room || Math.abs(p.y - y) >= tall) continue;
+        // Step up, or aside when there is no room above.
+        if (p.y - tall - 3 >= ceiling) y = p.y - tall - 3;
+        else x = inside(p.x + (x < p.x ? -room : room));
+      }
+      placed.push({ x, y, half });
+      chip.hidden = false;
+      chip.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
+    });
+    for (let i = order.length; i < this.chips.length; i++)
+      this.chips[i].hidden = true;
   }
   command(action: string) {
     const run = this.run;
     if (!run) return;
+    if (action.startsWith("step-")) {
+      this.stopVoice();
+      run.seek(Number(action.slice(5)));
+      run.playing = true;
+      return;
+    }
     switch (action) {
-      case "do-step":
-        run.act();
-        break;
       case "previous-step":
         if (run.index > 0) {
           this.stopVoice();
@@ -430,10 +411,8 @@ export class Player {
         }
         break;
       case "next-step":
-        if (!run.waiting) {
-          this.stopVoice();
-          run.advance();
-        }
+        this.stopVoice();
+        run.advance();
         break;
       case "playback":
         this.stopVoice();
