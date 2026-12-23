@@ -6,13 +6,12 @@ import { Fire, Smoke } from "../fire.js";
 import { Person, type Pose } from "../person.js";
 import type { Face } from "../rig.js";
 import type { Dress } from "../wardrobe.js";
-import type { Id } from "../text.js";
 import { Effects } from "./effects.js";
 import { Stains } from "./blood.js";
-import type { Animal, Copy } from "./lessons.js";
+import type { Animal, Beat, Copy, Lesson, Step as Tabernacle } from "./lessons.js";
 import { ewer, firepan, loaf, spread, vessel } from "./models.js";
 import type { Run } from "./run.js";
-import { compose, type Scene } from "./scenes.js";
+import type { Scene } from "./scenes.js";
 import { Track, type Spot, type Step } from "./track.js";
 
 const { smoothstep, clamp } = T.MathUtils;
@@ -75,9 +74,24 @@ class Animated extends Walker {
     return this.creature.height;
   }
 }
+// What differs between one place of worship and another.
+export type Setting<S extends Beat = Tabernacle> = {
+  compose(stage: Stage<S>, run: Run<S>): Scene;
+  cloud: { at: [number, number, number]; scale: [number, number, number] };
+  // Walls that hold the camera while a scene takes place indoors.
+  // Height of the ground. The court of the Tabernacle is flat.
+  ground?(x: number, z: number): number;
+  room(run: Run<S>): {
+    west: number;
+    east: number;
+    side: number;
+    low: number;
+    high: number;
+  };
+};
 type Prop = "ewer" | "censer" | "ashpan" | "heap" | "spread";
 
-export class Stage {
+export class Stage<S extends Beat = Tabernacle> {
   readonly camera = new T.PerspectiveCamera(44, 1, 0.05, 1400);
   readonly root = new T.Group();
   readonly effects = new Effects();
@@ -88,7 +102,7 @@ export class Stage {
   away?: T.Vector3;
   cloud = 0;
   open = false;
-  private readonly cast = new Map<Face, Performer>();
+  private readonly cast = new Map<string, Performer>();
   private readonly herd = new Map<string, Animated>();
   private readonly store = new Map<string, T.Object3D>();
   private readonly cuts: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] =
@@ -108,8 +122,8 @@ export class Stage {
   );
   private readonly pyre = new Fire(0.8);
   private scene?: Scene;
-  private last?: Run["step"];
-  private lastRun?: Run;
+  private last?: S;
+  private lastRun?: Run<S>;
   private readonly focus = new V();
   private readonly held = new V();
   private readonly heldFocus = new V();
@@ -122,8 +136,9 @@ export class Stage {
   private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
   constructor(
     scene: T.Scene,
-    private readonly objects: Record<Id, T.Group>,
+    private readonly objects: { "bread-of-the-presence"?: T.Object3D },
     private readonly figures: Figures,
+    private readonly setting: Setting<S>,
   ) {
     this.root.visible = false;
     this.root.add(
@@ -136,11 +151,11 @@ export class Stage {
     scene.add(this.root);
   }
   get bread() {
-    return this.objects["bread-of-the-presence"];
+    return this.objects["bread-of-the-presence"]!;
   }
   stop() {
     this.root.visible = false;
-    this.bread.visible = true;
+    if ("bread-of-the-presence" in this.objects) this.bread.visible = true;
     this.last = this.lastRun = undefined;
     this.flame = 0.75;
     this.smoke = 0.3;
@@ -149,18 +164,23 @@ export class Stage {
   // ---- Building blocks for the scenes
   actor(face: Face, dress: Dress, who: Copy, doing: Copy, labeled = true) {
     // Every person on stage at once has a separate face or build.
-    let key = face;
-    if (this.active.includes(this.cast.get(key)!))
-      key = (["elder", "young", "priest", "moses", "aaron"] as const).find(
-        f => !this.active.includes(this.cast.get(f)!),
-      )!;
+    let key: string = face;
+    const busy = (k: string) => this.active.includes(this.cast.get(k)!);
+    if (busy(key)) {
+      face =
+        (["elder", "young", "priest", "moses", "aaron"] as const).find(
+          f => !busy(f),
+        ) ?? face;
+      key = face;
+      for (let n = 2; busy(key); n++) key = face + n;
+    }
     let a = this.cast.get(key);
     if (!a) {
-      a = new Performer(new Person(this.figures, key, this.cast.size));
+      a = new Performer(new Person(this.figures, face, this.cast.size));
       this.cast.set(key, a);
       this.root.add(a.body);
     }
-    a.ground = () => 0;
+    a.ground = this.setting.ground ?? (() => 0);
     a.dress(dress);
     for (const layer of Object.keys(a.person.garments.worn))
       a.person.garments.worn[layer as keyof typeof a.person.garments.worn] = 1;
@@ -178,12 +198,12 @@ export class Stage {
       this.herd.set(key, a);
       this.root.add(a.body);
     }
-    a.ground = () => 0;
+    a.ground = this.setting.ground ?? (() => 0);
     a.body.visible = true;
     this.animals.push(a);
     return a;
   }
-  private stored(key: string, make: () => T.Object3D) {
+  stored(key: string, make: () => T.Object3D) {
     let item = this.store.get(key);
     if (!item) {
       item = make();
@@ -285,7 +305,7 @@ export class Stage {
           .add(new V(0, 0.86, 0)),
       }));
   }
-  private setup(run: Run) {
+  private setup(run: Run<S>) {
     const near = this.lastRun === run && this.last?.site === run.step.site;
     this.last = run.step;
     this.lastRun = run;
@@ -298,19 +318,19 @@ export class Stage {
     this.used = 0;
     this.cloud = 0;
     this.open = false;
-    this.bread.visible = true;
+    if ("bread-of-the-presence" in this.objects) this.bread.visible = true;
     this.root.visible = true;
     // Glide between nearby views. Distant places start on a fresh shot.
     this.held.copy(this.camera.position);
     this.heldFocus.copy(this.focus);
-    this.scene = compose(this, run);
+    this.scene = this.setting.compose(this, run);
     const [x, y, z] = this.scene.shot.from[0];
     this.easing = near && this.held.distanceTo(new V(x, y, z)) < 16 ? 0 : 1;
     if (this.easing) this.jumps++;
     this.yaw = this.lift = 0;
     this.zoom = 1;
   }
-  frame(run: Run, dt: number, bounds?: FrameBounds) {
+  frame(run: Run<S>, dt: number, bounds?: FrameBounds) {
     if (this.last !== run.step || this.lastRun !== run) this.setup(run);
     const scene = this.scene!;
     const reduced = this.reduced.matches;
@@ -322,7 +342,12 @@ export class Stage {
     this.fogged = 0;
     this.effects.clear();
     this.stains.clear();
-    this.stains.earlier(run.lesson, run.index, run.step.site);
+    if ("visual" in run.step)
+      this.stains.earlier(
+        run.lesson as unknown as Lesson,
+        run.index,
+        run.step.site,
+      );
     for (const a of this.active) {
       a.move(t);
       a.dt = reduced ? 0 : step;
@@ -334,8 +359,9 @@ export class Stage {
     if (run.indoor) this.fumes.light.value.setRGB(0.42, 0.34, 0.26);
     else this.fumes.light.value.setRGB(0.62, 0.56, 0.48);
     this.fumes.update(t + 9, this.fogged * (run.indoor ? 0.62 : 1));
-    this.cover.group.position.set(-26, 9.5, 0);
-    this.cover.group.scale.set(1.5, 1, 0.75);
+    const { at, scale } = this.setting.cloud;
+    this.cover.group.position.set(...at);
+    this.cover.group.scale.set(...scale);
     this.cover.update(t + 40, this.cloud * 1.5);
     this.pyre.group.visible = !!this.away;
     if (this.away) {
@@ -345,7 +371,7 @@ export class Stage {
     this.easing = Math.min(1, this.easing + (reduced ? 1 : dt / 1.7));
     this.place(run, scene, t, bounds);
   }
-  private place(run: Run, { shot }: Scene, t: number, bounds?: FrameBounds) {
+  private place(run: Run<S>, { shot }: Scene, t: number, bounds?: FrameBounds) {
     const c = this.camera;
     const move = this.reduced.matches
       ? 1
@@ -370,12 +396,11 @@ export class Stage {
     s.radius *= this.zoom;
     eye.setFromSpherical(s).add(target);
     if (run.indoor) {
-      const west = run.step.site === "ark" ? -39.2 : -29.3,
-        east = run.step.site === "ark" ? -30.7 : -10.8;
+      const { west, east, side, low, high } = this.setting.room(run);
       eye.set(
         clamp(eye.x, west, east),
-        clamp(eye.y, 0.8, 9),
-        clamp(eye.z, -4.2, 4.2),
+        clamp(eye.y, low, high),
+        clamp(eye.z, -side, side),
       );
     }
     c.position.copy(eye);

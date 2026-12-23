@@ -1,5 +1,6 @@
 import * as T from "three/webgpu";
 import { ark } from "../ark.js";
+import type { Beat } from "../ceremonies/lessons.js";
 import type { Run } from "../ceremonies/run.js";
 import type { FrameBounds, Stage } from "../ceremonies/stage.js";
 import { Explorer } from "../explore.js";
@@ -69,7 +70,7 @@ export class View {
   glory = 0;
   private readonly house: ReturnType<typeof houseLight>;
   private readonly land: ReturnType<typeof land>;
-  private readonly fire = new Fire(4.4);
+  private readonly fire = new Fire(2);
   private readonly plume = new Smoke(
     10,
     { height: 4.5, start: 0.3, end: 1.6, drift: 0.2, rate: 0.13 },
@@ -106,8 +107,8 @@ export class View {
   private lastRatio = 0;
   private lastWidth = 0;
   private lastHeight = 0;
-  private stage?: Stage;
-  private run?: Run;
+  private stage?: Stage<Beat>;
+  private run?: Run<Beat>;
   private visitors: Crowd[] = [];
   constructor(
     readonly renderer: T.Renderer,
@@ -193,7 +194,7 @@ export class View {
     ];
     this.upper = [baked.ceiling];
     this.fire.group.position.set(altar.x, altar.top + 1.4, 0);
-    this.fire.smoke.group.scale.setScalar(2.3);
+    this.fire.group.scale.setScalar(2.2);
     this.plume.group.position.set(incense.x, floor + 3.3, 0);
     scene.add(this.fire.group, this.plume.group);
     this.house = houseLight(
@@ -294,7 +295,7 @@ export class View {
     ]);
     this.stage ??= dedicationStage(this, figures, models);
   }
-  play(run?: Run) {
+  play(run?: Run<Beat>) {
     this.run = run;
     if (run) return;
     this.stage?.stop();

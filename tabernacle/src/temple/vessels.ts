@@ -354,6 +354,15 @@ function greatAltar(p: Surfaces) {
       const n = 6;
       for (let i = 0; i <= n; i++) {
         const a = -h + (2 * h * i) / n;
+        const out: Point =
+          face === 0 ? [1, 0, 0] : face === 1 ? [-1, 0, 0] : [0, 0, face === 2 ? 1 : -1];
+        if (i < n)
+          m.panel(
+            p.plate,
+            at(a + 0.2, y0 + 0.55, 0.04),
+            at(a + (2 * h) / n - 0.2, y1 - 0.5, 0.04),
+            out,
+          );
         if (face === 2 && Math.abs(a) < ramp.half) continue;
         box(p.brass, [a - 0.2, a + 0.2], [y0, y1], [-0.1, 0.12]);
         for (let y = y0 + 0.9; y < y1 - 0.6; y += 0.7) {

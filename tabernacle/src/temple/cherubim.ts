@@ -1,5 +1,5 @@
 import * as T from "three/webgpu";
-import { Build, project } from "./build.js";
+import { Build } from "./build.js";
 import { ark, floor } from "./plan.js";
 import type { Surfaces } from "./surfaces.js";
 
@@ -45,16 +45,19 @@ export function cherubim(
   const gold = p.gold.clone();
   gold.userData = p.gold.userData;
   gold.side = T.DoubleSide;
+  const chased = gold.clone();
+  chased.userData = p.gold.userData;
+  chased.vertexColors = true;
   for (const s of [-1, 1]) {
     const z = s * 5;
     const x = ark.x - 1.2;
     const stand = (g: T.BufferGeometry) => {
       const copy = g.clone();
       for (const name of Object.keys(copy.attributes))
-        if (name !== "position" && name !== "normal") copy.deleteAttribute(name);
+        if (!["position", "normal", "color"].includes(name)) copy.deleteAttribute(name);
       // The figures look along -Z. Turn them toward the hall in the east.
       copy.rotateY(-PI / 2).scale(scale, scale, scale);
-      m.shape(gold, copy, [x, floor + 0.35, z]);
+      m.shape(chased, copy, [x, floor + 0.35, z]);
     };
     stand(body);
     eyes.forEach(stand);
@@ -107,7 +110,5 @@ export function cherubim(
       }
     }
   }
-  void project;
-  void sin;
   return m.done();
 }

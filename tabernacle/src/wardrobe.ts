@@ -15,7 +15,7 @@ const { smoothstep, lerp, clamp } = T.MathUtils;
 type Point = [number, number, number];
 
 export type Dress =
-  Outfit | "israelite" | "levite" | "moses" | "attendant" | "tunic";
+  Outfit | "israelite" | "levite" | "moses" | "attendant" | "king" | "tunic";
 // The order in which Moses dressed Aaron (Lev 8:7–9).
 export const layers = [
   "sash",
@@ -1023,7 +1023,44 @@ const styles: Record<Dress, Style> = {
     head: "headcloth",
     headDye: 0xe6d8ba,
   },
+  // Purple and gold for a king. The Bible does not describe his clothes here.
+  king: {
+    body: 0x6a2140,
+    sleeve: 0xe9dcc0,
+    skirt: 0xe9dcc0,
+    band: 0xc7923c,
+    over: 0x6a2140,
+    overBand: 0xd6a042,
+    sash: 0xc28d35,
+    head: "headcloth",
+    headDye: 0xf3e9d2,
+  },
 };
+
+// A plain gold circlet over the headcloth of the king.
+function circlet() {
+  const band = new Pieces();
+  band.patch(
+    144,
+    4,
+    1,
+    1,
+    (u, v) => {
+      const a = (0.5 - u) * 2 * PI;
+      const point = 0.045 * Math.abs(cos(a * 6)) ** 5;
+      const out = 0.012 * v + 0.004 * cos(v * PI * 4);
+      return [
+        (0.253 + out) * sin(a),
+        3.6 + v * (0.095 + point),
+        0.026 - (0.287 + out) * cos(a),
+      ];
+    },
+    gold,
+  );
+  const mesh = band.mesh("crown", 0.85);
+  (mesh.material as T.Material).side = T.DoubleSide;
+  return mesh;
+}
 
 export class Garments {
   private readonly tunic: T.SkinnedMesh;
@@ -1148,6 +1185,11 @@ export class Garments {
       }
       this.heads.get(key)!.visible = true;
     }
+    if (outfit === "king")
+      this.parts.set(
+        "crown",
+        this.attach("head", template("crown", circlet)),
+      );
     if (regal) {
       const weave = regalWeave();
       this.cuffs = this.person.wrap(

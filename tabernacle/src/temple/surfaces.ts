@@ -582,7 +582,7 @@ function plain(
   const t = new Tile(n);
   const noise = grain(n, kind.length * 13);
   const c = new T.Color(color),
-    low = c.clone().multiplyScalar(kind === "bronze" ? 0.62 : 0.82),
+    low = c.clone().multiplyScalar(kind === "bronze" ? 0.76 : 0.82),
     tint = new T.Color();
   t.each((x, y, i) => {
     t.h[i] =
@@ -594,6 +594,45 @@ function plain(
     );
   });
   return finish(t, look, 0.15);
+}
+
+// One bronze panel with a rosette, for the altar and the doors of the courts.
+function plate() {
+  const n = 512;
+  const t = new Tile(n);
+  const mid = n / 2;
+  for (const s of [22, 70]) {
+    t.bar(s, s, n - s, s + 12, 9);
+    t.bar(s, n - s - 12, n - s, n - s, 9);
+    t.bar(s, s, s + 12, n - s, 9);
+    t.bar(n - s - 12, s, n - s, n - s, 9);
+  }
+  for (let i = 0; i < 14; i++) {
+    const a = 52 + (i * (n - 104)) / 13;
+    for (const b of [52, n - 52]) {
+      t.oval([a, b], 9, 9, 9);
+      t.oval([b, a], 9, 9, 9);
+    }
+  }
+  t.flower([mid, mid], 138, 17, 16);
+  t.flower([mid, mid], 62, 22, 8);
+  for (const x of [126, n - 126])
+    for (const y of [126, n - 126]) t.flower([x, y], 34, 11);
+  beaten(t, 21, 0.8);
+  const noise = grain(n, 23);
+  const c = new T.Color(),
+    light = new T.Color(0xf3bd78),
+    deep = new T.Color(0xcf9152);
+  t.each((x, y, i) =>
+    t.paint(i, c.copy(light).lerp(deep, 0.7 * noise(x, y, 6))),
+  );
+  return finish(
+    t,
+    { roughness: 0.3, metalness: 0.84, tile: [4, 4], relief: 0.8 },
+    0.8,
+    10,
+    0.07,
+  );
 }
 
 export function surfaces() {
@@ -615,8 +654,9 @@ export function surfaces() {
       roughness: 0.26,
       metalness: 0.86,
       tile: [4, 4],
-      relief: 0.55,
+      relief: 0.3,
     }),
+    plate: plate(),
     plaster: plain("plaster", 0xe4d3b1, {
       roughness: 0.95,
       tile: [9, 9],

@@ -7,8 +7,9 @@ import type { Face } from "../rig.js";
 import type { Actor as Role, Animal, Copy, Visual } from "./lessons.js";
 import { tr } from "./lessons.js";
 import type { Run } from "./run.js";
-import type { Performer, Stage } from "./stage.js";
+import type { Performer, Setting, Stage } from "./stage.js";
 import { spout } from "./models.js";
+import { carry, fist, foldedHands, over } from "./poses.js";
 import {
   base,
   before,
@@ -201,25 +202,6 @@ const doing = {
   ),
 };
 
-// Hands that carry a round vessel at a point in the space of the figure.
-function carry(pose: Pose, p: T.Vector3, r: number, weight = 1) {
-  const hand = (side: number): Hand => ({
-    at: v(p.x + side * r * 0.96, p.y - 0.12, p.z + 0.16),
-    face: v(-side * 0.8, 0.6, 0).normalize(),
-    point: v(-side * 0.28, 0.12, -1).normalize(),
-    curl: 0.42,
-    weight,
-  });
-  pose.left = hand(-1);
-  pose.right = hand(1);
-}
-// One raised palm steadies a jug, a pan or a rope.
-const fist = (side: number, at: T.Vector3, curl = 1.15): Hand => ({
-  at,
-  face: v(-side, 0, -0.15).normalize(),
-  point: v(-side * 0.1, 0.1, -1).normalize(),
-  curl,
-});
 // Close both hands around the handle of a pan, palms up. Grips are distances
 // from the middle of the pan. The handle passes the right hip.
 function shovel(
@@ -257,13 +239,6 @@ function holdPan(
   s.hold(pan, by, at);
   pan.rotation.set(turn.x, by.step.heading + turn.y, 0);
 }
-const over = (at: T.Vector3, weight: number): Hand => ({
-  at: at.clone().add(v(0, 0.095, 0.17)),
-  face: v(0, -1, -0.12).normalize(),
-  point: v(0, -0.22, -1).normalize(),
-  curl: 0.2,
-  weight,
-});
 const blend = (a: T.Vector3, b: T.Vector3, k: number) => a.clone().lerp(b, k);
 
 function lead(s: Stage, run: Run, text: Copy, dress?: Dress) {
@@ -411,23 +386,6 @@ function presenting(
         },
         t,
       );
-    },
-  };
-}
-// Hands clasped loosely before the sash while someone waits.
-function foldedHands(open = 0): Pose {
-  return {
-    left: {
-      at: v(-0.15 - 0.15 * open, 2.13, -0.4 - 0.1 * open),
-      face: v(0.55, 0.3 + 0.6 * open, 0.6).normalize(),
-      point: v(0.75, -0.2, -0.5).normalize(),
-      curl: 0.4,
-    },
-    right: {
-      at: v(0.16 + 0.15 * open, 2.17, -0.42 - 0.1 * open),
-      face: v(-0.55, 0.3 + 0.6 * open, 0.6).normalize(),
-      point: v(-0.75, -0.2, -0.5).normalize(),
-      curl: 0.4,
     },
   };
 }
@@ -2436,7 +2394,7 @@ function descending(s: Stage, run: Run): Scene {
   };
 }
 
-export function compose(s: Stage, run: Run): Scene {
+function compose(s: Stage, run: Run): Scene {
   const { visual, site, actor, id } = run.step;
   const make: Partial<Record<Visual, () => Scene>> = {
     wash: () => washing(s, run),
@@ -2489,4 +2447,13 @@ export function compose(s: Stage, run: Run): Scene {
         kind === "lamb" || kind === "goat" ? "touch" : "bring",
       );
 }
+// The stage of the Tabernacle: its scenes, its cloud and its two rooms.
+export const tent: Setting = {
+  compose,
+  cloud: { at: [-26, 9.5, 0], scale: [1.5, 1, 0.75] },
+  room: ({ step }) =>
+    step.site === "ark"
+      ? { west: -39.2, east: -30.7, side: 4.2, low: 0.8, high: 9 }
+      : { west: -29.3, east: -10.8, side: 4.2, low: 0.8, high: 9 },
+};
 export { south };

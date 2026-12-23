@@ -47,19 +47,26 @@ export type Visual =
   | "rams"
   | "confess"
   | "turn";
-export type Step = {
+// One scene of a lesson. The time and the room default to those of the
+// Tabernacle, which follow from the gesture and the place.
+export type Beat = {
   id: string;
+  site: string;
+  passage: string;
+  caption: Copy;
+  seconds?: number;
+  indoor?: boolean;
+};
+export type Step = Beat & {
   actor: Actor;
   site: Site;
   visual: Visual;
-  passage: string;
-  caption: Copy;
 };
-export type Lesson = {
+export type Lesson<S extends Beat = Step> = {
   id: string;
   title: Copy;
   group: "offerings" | "daily" | "special";
-  steps: Step[];
+  steps: S[];
   note: Copy;
 };
 const step = (

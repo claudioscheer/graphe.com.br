@@ -246,14 +246,22 @@ export async function bakeTemple(dir, figures) {
   const scene = await bakeScene(dir, "temple", models, false);
   const pack = packer();
   const manifest = Object.fromEntries(
-    Object.entries(casts.shapes).map(([name, shape]) => {
-      const model = casts.crowdModel(cast, shape);
+    [
+      ...Object.entries(casts.shapes).map(([name, shape]) => [
+        name,
+        casts.crowdModel(cast, shape),
+      ]),
+      ...Object.keys(casts.herd).map(name => [
+        name,
+        casts.herdModel(cast, name),
+      ]),
+    ].map(([name, model]) => {
       const count = model.part.length;
       const place = new Uint16Array(count * 3 * model.frames.length);
-      // Cubits, with room for a raised trumpet on every side.
+      // Cubits, with room for an ox from nose to tail.
       model.frames.forEach((frame, f) =>
         frame.forEach((value, i) => {
-          place[f * count * 3 + i] = Math.round((value + 3) * 8191);
+          place[f * count * 3 + i] = Math.round((value + 4) * 8191);
         }),
       );
       const shade = new Uint8Array(count * 4);

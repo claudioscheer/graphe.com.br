@@ -10,11 +10,13 @@ export type Cast = {
   part: Uint8Array;
   index: number[];
 };
-export const parts = { skin: 0, robe: 1, head: 2, metal: 3, sash: 4 } as const;
+export const parts = { skin: 0, robe: 1, head: 2, metal: 3, sash: 4, eye: 5 } as const;
 
 const skip = /^face-(eye|lid)$/;
 const kind = (mesh: T.Mesh) =>
-  /^(turban|cap|headcloth)$/.test(mesh.name)
+  mesh.name === "face-eye"
+    ? parts.eye
+    : /^(turban|cap|headcloth)$/.test(mesh.name)
     ? parts.head
     : /^(face|hands|legs)/.test(mesh.name)
       ? parts.skin
@@ -24,10 +26,13 @@ const kind = (mesh: T.Mesh) =>
           ? parts.metal
           : parts.robe;
 
-export function meshes(root: T.Object3D) {
+export function meshes(root: T.Object3D, eyes = false) {
   const list: T.Mesh[] = [];
   root.traverseVisible(o => {
-    if ((o as T.Mesh).isMesh && !skip.test(o.name)) list.push(o as T.Mesh);
+    if (
+      (o as T.Mesh).isMesh &&
+      (!skip.test(o.name) || (eyes && o.name === "face-eye"))
+    ) list.push(o as T.Mesh);
   });
   return list;
 }
@@ -82,8 +87,11 @@ export function cast(list: T.Mesh[], root: T.Object3D): Cast {
 // serves every other pose of the same figure.
 export function thin(
   source: Cast,
-  cell: (x: number, y: number, z: number) => number,
+  cell: (x: number, y: number, z: number, part: number) => number,
   keep: (x: number, y: number, z: number, part: number) => boolean = () => true,
+  // The same figure in other poses. A sleeve that rests on the robe here may
+  // leave it there, so vertices only merge when they stay together.
+  others: Float32Array[] = [],
 ) {
   const { position: p, part } = source;
   const groups = new Map<string, number>();
@@ -93,8 +101,8 @@ export function thin(
       y = p[3 * i + 1],
       z = p[3 * i + 2];
     if (!keep(x, y, z, part[i])) continue;
-    const s = cell(x, y, z);
-    const key = [part[i], s, Math.floor(x / s + 0.5), Math.floor(y / s), Math.floor(z / s + 0.5)].join();
+    const s = cell(x, y, z, part[i]);
+    const key = [part[i], s, Math.floor(x / s + 0.5), Math.floor(y / s), Math.floor(z / s + 0.5), ...others.map(o => [0, 1, 2].map(j => Math.floor(o[3 * i + j] / (2.6 * s))).join())].join();
     let g = groups.get(key);
     if (g === undefined) groups.set(key, (g = groups.size));
     group[i] = g;
@@ -136,11 +144,22 @@ export function thin(
     } as Cast,
   };
 }
-export function solid({ position, index }: Cast) {
+// With a tone, the darker parts of the figure also darken the metal, so that
+// the features of a face can still be read.
+export function solid({ position, index, color, part }: Cast, tone = false) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(position, 3));
   g.setIndex(index);
   g.computeVertexNormals();
+  if (tone) {
+    const shade = new Float32Array(position.length);
+    part.forEach((kind, i) => {
+      const light = color[3 * i] + color[3 * i + 1] + color[3 * i + 2];
+      const k = Math.min(1, light / (kind === parts.skin ? 0.62 : 2));
+      shade.fill(0.3 + 0.7 * k ** 0.8, 3 * i, 3 * i + 3);
+    });
+    g.setAttribute("color", new T.BufferAttribute(shade, 3));
+  }
   return g;
 }
 export type Figure = Person;

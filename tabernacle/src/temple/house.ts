@@ -587,6 +587,24 @@ function enclosure(
         const door = gate.at + s * (gate.half - 0.16);
         const d: Span = [line + inward * 2.5, line + inward * (2.5 + gate.half - 0.6)];
         box(p.bronze, [door - 0.14, door + 0.14], [0.12, tall - 0.9], d);
+        for (const e of sides)
+          for (let i = 0; i < 2; i++)
+            for (let j = 0; j < 2; j++) {
+              const span = (d[1] - d[0]) / 2,
+                u = door + e * 0.16;
+              const lo = d[0] + i * span + inward * 0.1,
+                hi = d[0] + (i + 1) * span - inward * 0.1;
+              const y0 = (j ? 3.9 : 1.2) * scale,
+                y1 = (j ? 6.4 : 3.6) * scale;
+              const spot = (w: number, y: number): Point =>
+                along === "x" ? [u, y, w] : [w, y, u];
+              m.panel(
+                p.plate,
+                spot(lo, y0),
+                spot(hi, y1),
+                along === "x" ? [e, 0, 0] : [0, 0, e],
+              );
+            }
         for (const y of [0.9, 3.6, 6.4])
           box(p.brass, [door - 0.2, door + 0.2], [y * scale, (y + 0.3) * scale], d);
       }

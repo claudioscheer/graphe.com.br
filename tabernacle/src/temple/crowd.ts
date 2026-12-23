@@ -16,7 +16,7 @@ import {
 import { openPack, type Attribute } from "../pack.js";
 import type { Clip } from "./casts.js";
 
-export type Kind = "man" | "youth" | "priest" | "trumpeter" | "harpist" | "cymbalist";
+export type Kind = "man" | "youth" | "priest" | "trumpeter" | "harpist" | "cymbalist" | "ox" | "sheep" | "lamb";
 type Manifest = Record<
   Kind,
   {
@@ -44,7 +44,7 @@ export function loadCrowd(url: string) {
         const data = new Float32Array(count * total * 2 * 4);
         const at = new Float32Array(count * 3);
         for (let f = 0; f < total; f++) {
-          for (let i = 0; i < count * 3; i++) at[i] = packed[f * count * 3 + i] / 8191 - 3;
+          for (let i = 0; i < count * 3; i++) at[i] = packed[f * count * 3 + i] / 8191 - 4;
           const g = new T.BufferGeometry();
           g.setAttribute("position", new T.BufferAttribute(at, 3));
           g.setIndex(order);
@@ -196,5 +196,7 @@ export class Crowd {
   }
 }
 // Undyed wool, madder, indigo and walnut.
-export const robes = [0xb98f63, 0x8d5b3c, 0x6f7f95, 0xa4543f, 0xcdb58a, 0x7d6a4c, 0x55637f, 0xc29a5c, 0x93765a];
+export const robes = [
+  0xb99c74, 0x8a6244, 0x66727f, 0x99503d, 0xd8c8a4, 0x7b6f50, 0x4d5767, 0xb3965f, 0xe3d8bd,
+];
 export const scarves = [0xe6d6b4, 0xcfb98f, 0xf1e6cd, 0xb7a07a];

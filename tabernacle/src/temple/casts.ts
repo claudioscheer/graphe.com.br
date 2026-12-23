@@ -4,7 +4,7 @@ import type { Figures } from "../figures.js";
 import { Person, type Hand, type Pose } from "../person.js";
 import type { Face } from "../rig.js";
 import type { Dress } from "../wardrobe.js";
-import { cast, meshes, places, solid, thin, type Cast } from "./frozen.js";
+import { cast, meshes, parts, places, solid, thin, type Cast } from "./frozen.js";
 import { cymbal, lyre, trumpet } from "./instruments.js";
 
 const { lerp, smoothstep } = T.MathUtils;
@@ -43,20 +43,20 @@ export const bowed = (k: number): Pose => {
   });
   return { kneel, bow, nod: 0.25 * bow, left: hand(-1), right: hand(1) };
 };
-// Both hands bring a long straight trumpet to the lips.
+// Both hands hold a long straight trumpet to the lips.
 export const blowing = (k: number): Pose => ({
   lean: -0.03,
-  look: v(0, 3.6, -5),
+  look: v(0, 3.5, -5),
   right: {
-    at: v(0.12, lerp(2.5, 3.0, k), lerp(-0.5, -0.62, k)),
-    face: v(-0.85, 0.35, -0.1).normalize(),
-    point: v(-0.4, 0.25, -1).normalize(),
+    at: v(0.14, 3.25 + 0.01 * k, -0.56),
+    face: v(-0.3, 0.95, 0).normalize(),
+    point: v(-0.95, -0.3, -0.2).normalize(),
     curl: 1,
   },
   left: {
-    at: v(-0.12, lerp(2.42, 3.02, k), lerp(-0.7, -1.02, k)),
-    face: v(0.85, 0.35, -0.1).normalize(),
-    point: v(0.4, 0.25, -1).normalize(),
+    at: v(-0.14, 3.23 + 0.01 * k, -0.94),
+    face: v(0.3, 0.95, 0).normalize(),
+    point: v(0.95, -0.3, -0.2).normalize(),
     curl: 1,
   },
 });
@@ -91,6 +91,7 @@ export type Clip = { from: number; count: number };
 type Shape = {
   face: Face;
   dress: Dress;
+  dyed?: boolean;
   prop?: "trumpet" | "lyre" | "cymbals";
   clips: Record<string, { count: number; pose(u: number): Pose; walk?: boolean }>;
 };
@@ -111,8 +112,8 @@ const praise = {
 const kneel = { count: 9, pose: (u: number) => bowed(u) };
 const walk = { count: 12, pose: () => ({}), walk: true };
 export const shapes: Record<string, Shape> = {
-  man: { face: "elder", dress: "israelite", clips: { calm, praise, kneel, walk } },
-  youth: { face: "young", dress: "attendant", clips: { calm, praise, kneel, walk } },
+  man: { face: "elder", dress: "israelite", dyed: true, clips: { calm, praise, kneel, walk } },
+  youth: { face: "young", dress: "attendant", dyed: true, clips: { calm, praise, kneel, walk } },
   priest: { face: "priest", dress: "priest", clips: { calm, praise, kneel, walk } },
   trumpeter: {
     face: "priest",
@@ -120,8 +121,8 @@ export const shapes: Record<string, Shape> = {
     prop: "trumpet",
     clips: { calm: { count: 1, pose: () => blowing(0) }, play: { count: 2, pose: u => blowing(1 - 0.08 * u) }, kneel },
   },
-  harpist: { face: "elder", dress: "levite", prop: "lyre", clips: { play: { count: 6, pose: plucking }, kneel } },
-  cymbalist: { face: "young", dress: "levite", prop: "cymbals", clips: { play: { count: 6, pose: clashing }, kneel } },
+  harpist: { face: "elder", dress: "linen", prop: "lyre", clips: { play: { count: 6, pose: plucking }, kneel } },
+  cymbalist: { face: "young", dress: "linen", prop: "cymbals", clips: { play: { count: 6, pose: clashing }, kneel } },
 };
 
 // Join two hands to what they hold.
@@ -135,8 +136,10 @@ export function carryProp(kind: Shape["prop"], person: Person, item: T.Object3D)
     b = person.grip(1, 0.06, 0.13, v(0, 0, 0));
   if (kind === "trumpet") {
     // From the lips through both hands.
-    const along = a.clone().sub(b).normalize();
-    item.position.copy(b).addScaledVector(along, -0.34);
+    person.bones.head.updateWorldMatrix(true, false);
+    const lips = person.bones.head.localToWorld(v(0, 0.3, -0.255));
+    const along = a.add(b).multiplyScalar(0.5).sub(lips).normalize();
+    item.position.copy(lips);
     item.quaternion.setFromUnitVectors(v(0, 0, -1), along);
   } else
     item.children.forEach((plate, i) => {
@@ -161,11 +164,30 @@ export function crowdModel(figures: Figures, shape: Shape) {
     person.body.updateMatrixWorld(true);
   };
   set({});
-  const list = meshes(person.body);
+  const list = meshes(person.body, true);
+  const source = cast(list, person.body);
+  const others = ["praise", "play"].flatMap(name => {
+    const clip = shape.clips[name];
+    if (!clip) return [];
+    set(clip.pose(0));
+    return [places(list, person.body)];
+  });
   const rest = thin(
-    cast(list, person.body),
-    (_x, y) => (y > 2.85 ? 0.075 : y > 1.95 ? 0.095 : 0.12),
+    source,
+    (_x, y, z, part) =>
+      part === parts.eye
+        ? 0.021
+        : part === parts.metal
+          ? 0.04
+        : part === parts.skin && y > 2.85 && z < 0.05
+          ? 0.045
+          : y > 2.85
+            ? 0.08
+            : y > 1.95
+              ? 0.1
+              : 0.13,
     (_x, y, _z, part) => part !== 0 || y > 1.4 || y < 0.3,
+    others,
   );
   const frames: Float32Array[] = [];
   const clips: Record<string, Clip> = {};
@@ -177,7 +199,48 @@ export function crowdModel(figures: Figures, shape: Shape) {
       frames.push(rest.average(places(list, person.body)));
     }
   }
+  if (shape.dyed) undye(rest.cast);
   return { ...rest.cast, frames, clips };
+}
+// Keep the shading of a robe but not its color, so that each person in the
+// crowd can wear another dye.
+function undye({ color, part }: Cast) {
+  const light = (i: number) =>
+    0.3 * color[3 * i] + 0.59 * color[3 * i + 1] + 0.11 * color[3 * i + 2];
+  for (const kind of [parts.robe, parts.head]) {
+    const values = [...part.keys()].filter(i => part[i] === kind);
+    const order = values.map(light).sort((a, b) => a - b);
+    const full = order[Math.floor(order.length * 0.9)];
+    for (const i of values)
+      color.fill(Math.min(1, light(i) / full) ** 0.6, 3 * i, 3 * i + 3);
+  }
+}
+
+// Cattle and sheep for the offerings, standing or walking.
+export const herd = { ox: "bull", sheep: "ram", lamb: "lamb" } as const;
+export function herdModel(figures: Figures, kind: keyof typeof herd) {
+  const beast = new Creature(figures, herd[kind]);
+  const h = beast.height;
+  const list = meshes(beast.body);
+  beast.pose({}, 0.4);
+  beast.body.updateMatrixWorld(true);
+  const rest = thin(cast(list, beast.body), () => 0.045 * h);
+  const frames: Float32Array[] = [];
+  const clips: Record<string, Clip> = {};
+  for (const [name, count] of [["calm", 6], ["walk", 12]] as const) {
+    clips[name] = { from: frames.length, count };
+    for (let i = 0; i < count; i++) {
+      const u = (i / count) * Math.PI * 2;
+      beast.pose(
+        name === "walk"
+          ? { travelled: (i / count) * 0.87 * h, speed: 1.6 }
+          : { dip: 0.3 + 0.22 * Math.sin(u), turn: 0.3 * Math.cos(u) },
+        0.4,
+      );
+      frames.push(rest.average(places(list, beast.body)));
+    }
+  }
+  return { ...rest.cast, frames, clips, stride: 0.87 * h };
 }
 
 // The two great cherubim stood ten cubits high (1 Kings 6:23–28), "on their
@@ -205,7 +268,7 @@ export function guardian(figures: Figures) {
       eyes.push(g);
     }
   });
-  return { body: solid(made.cast), eyes };
+  return { body: solid(made.cast, true), eyes };
 }
 export function ox(figures: Figures) {
   const bull = new Creature(figures, "bull");

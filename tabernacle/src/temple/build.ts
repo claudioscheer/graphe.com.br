@@ -42,6 +42,31 @@ export class Build extends Model {
     g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
     this.add(m, project(g, m, this.base), [0, 0, 0]);
   }
+  // A flat panel that shows its whole pattern once, from two of its corners.
+  // It faces the way it is moved from the origin of the third argument.
+  panel(m: Finish, a: Point, b: Point, out: Point) {
+    const g = new T.BufferGeometry();
+    const flat = [
+      [a[0], a[1], a[2]],
+      [b[0], a[1], b[2]],
+      [b[0], b[1], b[2]],
+      [a[0], b[1], a[2]],
+    ];
+    // Wind the corners so that the face looks outward.
+    const cross = (b[2] - a[2]) * -out[0] + (b[0] - a[0]) * out[2];
+    const order = cross > 0 ? flat : [flat[1], flat[0], flat[3], flat[2]];
+    g.setAttribute("position", new T.Float32BufferAttribute(order.flat(), 3));
+    g.setAttribute(
+      "normal",
+      new T.Float32BufferAttribute([...out, ...out, ...out, ...out], 3),
+    );
+    g.setAttribute(
+      "uv",
+      new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2),
+    );
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.add(m, g, [0, 0, 0]);
+  }
   shape(m: Finish, g: T.BufferGeometry, at: Point = [0, 0, 0]) {
     g.translate(...at);
     this.add(m, project(g, m, this.base), [0, 0, 0]);
