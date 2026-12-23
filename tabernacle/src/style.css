@@ -1444,7 +1444,7 @@ aside article .reference {
 /* The breastpiece */
 .stones {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   direction: rtl;
   gap: 6px;
   padding: 14px;
@@ -1456,6 +1456,7 @@ aside .stones button {
   display: grid;
   justify-items: center;
   gap: 5px;
+  min-width: 0;
   min-height: 62px;
   padding: 7px 4px 5px;
   border-radius: 9px;
