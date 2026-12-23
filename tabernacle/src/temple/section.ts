@@ -50,7 +50,10 @@ export class Drawing {
     const [a, b] = [0, 1, 2].filter(i => i !== axis);
     for (const s of this.solids) {
       const span = (i: number) =>
-        [Math.min(s[2 * i], s[2 * i + 1]), Math.max(s[2 * i], s[2 * i + 1])] as const;
+        [
+          Math.min(s[2 * i], s[2 * i + 1]),
+          Math.max(s[2 * i], s[2 * i + 1]),
+        ] as const;
       const [near, far] = span(axis);
       if (near >= at || far <= at) continue;
       const [a0, a1] = span(a),
@@ -108,10 +111,12 @@ export class Drawing {
     const from = [c.position.x, c.position.y, c.position.z][cut.axis];
     c.near = Math.abs(from - cut.at) - 0.03;
     c.far = 400;
-    const line = (x0: number, x1: number, z: number, y = floor + 34.5): [T.Vector3, T.Vector3] => [
-      new V(x0, y, z),
-      new V(x1, y, z),
-    ];
+    const line = (
+      x0: number,
+      x1: number,
+      z: number,
+      y = floor + 34.5,
+    ): [T.Vector3, T.Vector3] => [new V(x0, y, z), new V(x1, y, z)];
     this.rulers =
       section === "transverse"
         ? [[new V(-23, floor + 36, 10), new V(-23, floor + 36, -10)]]

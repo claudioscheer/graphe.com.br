@@ -330,7 +330,11 @@ export class Explorer {
       return;
     }
     const old = this.goal.distance;
-    this.goal.distance = clamp(old * Math.exp(delta * 0.0017), 8.5, this.site.far);
+    this.goal.distance = clamp(
+      old * Math.exp(delta * 0.0017),
+      8.5,
+      this.site.far,
+    );
     if (x !== undefined && y !== undefined && delta < 0) {
       const p = this.under(x, y, w, h);
       const k = 1 - this.goal.distance / old;
@@ -416,10 +420,7 @@ export class Explorer {
     for (const { box } of this.site.masses)
       if (!box.containsPoint(this.target) && ray.intersectBox(box, hit)) {
         const d = hit.distanceTo(this.target);
-        if (
-          d < at.length() &&
-          box.containsPoint(at.clone().add(this.target))
-        )
+        if (d < at.length() && box.containsPoint(at.clone().add(this.target)))
           at.setLength(Math.max(3, d - 0.4));
       }
     at.add(this.target);

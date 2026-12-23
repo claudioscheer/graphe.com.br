@@ -46,6 +46,7 @@ import {
 } from "./text.js";
 import { rooms, sections, studyPlace, isPlace, type Place } from "./rooms.js";
 import { Player } from "./ceremonies/player.js";
+import { service } from "./ceremonies/service.js";
 import type { View, Inspection } from "./view.js";
 import {
   garmentTitle,
@@ -110,7 +111,7 @@ function moved() {
   stored("moved", "true");
   renderedPlace = "";
 }
-const player = new Player();
+const player = new Player(service);
 let priorNight = false;
 let destination: Place = "courtyard";
 function path(id?: Inspection) {

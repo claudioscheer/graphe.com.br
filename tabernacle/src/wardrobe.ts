@@ -15,7 +15,13 @@ const { smoothstep, lerp, clamp } = T.MathUtils;
 type Point = [number, number, number];
 
 export type Dress =
-  Outfit | "israelite" | "levite" | "moses" | "attendant" | "king" | "tunic";
+  | Outfit
+  | "israelite"
+  | "levite"
+  | "moses"
+  | "attendant"
+  | "king"
+  | "tunic";
 // The order in which Moses dressed Aaron (Lev 8:7–9).
 export const layers = [
   "sash",
@@ -1186,10 +1192,7 @@ export class Garments {
       this.heads.get(key)!.visible = true;
     }
     if (outfit === "king")
-      this.parts.set(
-        "crown",
-        this.attach("head", template("crown", circlet)),
-      );
+      this.parts.set("crown", this.attach("head", template("crown", circlet)));
     if (regal) {
       const weave = regalWeave();
       this.cuffs = this.person.wrap(
@@ -1208,7 +1211,8 @@ export class Garments {
   }
   stone(i: number) {
     return this.parts.get("breastpiece")?.getObjectByName("stone-" + i) as
-      T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> | undefined;
+      | T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
+      | undefined;
   }
   part(name: string): T.Object3D | undefined {
     return name === "ephod" ? this.vest : this.parts.get(name);

@@ -55,9 +55,25 @@ function flank(p: Surfaces, s: number) {
     );
   for (const x of windows) {
     const at = (a: number, y: number, d: number): Point => [x + a, y, z(d)];
-    m.frame(p.stone, at, 1.42, [sill - 0.3, head + 0.3], [outer - 0.9, outer - 0.45], 0.33, true);
+    m.frame(
+      p.stone,
+      at,
+      1.42,
+      [sill - 0.3, head + 0.3],
+      [outer - 0.9, outer - 0.45],
+      0.33,
+      true,
+    );
     m.frame(p.stone, at, 1.08, [sill, head], [half, outer - 0.9], 0.67, true);
-    m.frame(p.gold, at, 1.08, [sill, head], [half - 0.14, half + 0.05], 0.4, true);
+    m.frame(
+      p.gold,
+      at,
+      1.08,
+      [sill, head],
+      [half - 0.14, half + 0.05],
+      0.4,
+      true,
+    );
     // A stone lattice fills the opening.
     for (let i = -1; i <= 1; i++)
       m.block(
@@ -78,7 +94,11 @@ function flank(p: Surfaces, s: number) {
   const inner: Span = [z(half), z(half + lining)];
   m.block(p.carved, [hall.west, hall.east], [floor, sill - 0.4], inner);
   m.block(p.carved, [hall.west, hall.east], [head + 0.4, hall.top], inner);
-  const near = [hall.west, ...windows.flatMap(x => [x - 1.48, x + 1.48]), hall.east];
+  const near = [
+    hall.west,
+    ...windows.flatMap(x => [x - 1.48, x + 1.48]),
+    hall.east,
+  ];
   for (let i = 0; i < near.length; i += 2)
     m.block(p.carved, [near[i], near[i + 1]], [sill - 0.4, head + 0.4], inner);
   m.block(p.carved, [shrine.west, shrine.east], [floor, shrine.top], inner);
@@ -91,7 +111,12 @@ function flank(p: Surfaces, s: number) {
   ]) {
     const end = y > shrine.top - 1 ? hall.west : shrine.west;
     m.block(p.gold, [end, hall.east], [y, y + h], [z(half - 0.16), z(half)]);
-    m.block(p.brass, [end, hall.east], [y + h, y + h + 0.07], [z(half - 0.24), z(half)]);
+    m.block(
+      p.brass,
+      [end, hall.east],
+      [y + h, y + h + 0.07],
+      [z(half - 0.24), z(half)],
+    );
   }
   jewels(m, p, s);
   return m.done(name(s));
@@ -118,12 +143,22 @@ function annex(p: Surfaces, s: number) {
   const top = eaves + 1;
   const face: Span = [s * chamber.outer, s * chamber.face];
   m.block(p.stone, [west, east], [0, top], face);
-  m.block(p.stone, [east - 2.5, east], [0, top], [s * (half + 3), s * chamber.outer]);
+  m.block(
+    p.stone,
+    [east - 2.5, east],
+    [0, top],
+    [s * (half + 3), s * chamber.outer],
+  );
   for (let i = 0; i <= 3; i++) {
     const inner = half + wall[Math.min(i, 2)];
     const y = floor + i * story;
     if (i)
-      m.block(p.cedar, [west, east - 2.5], [y - 0.55, y - 0.2], [s * inner, s * chamber.outer]);
+      m.block(
+        p.cedar,
+        [west, east - 2.5],
+        [y - 0.55, y - 0.2],
+        [s * inner, s * chamber.outer],
+      );
     m.block(
       i === 3 ? p.plaster : p.cedar,
       [west, east - 2.5],
@@ -132,7 +167,12 @@ function annex(p: Surfaces, s: number) {
     );
     if (i === 3) continue;
     for (let x = -65; x < -3; x += 7.75)
-      m.block(p.stone, [x, x + 1], [y, y + story - 0.5], [s * inner, s * chamber.outer]);
+      m.block(
+        p.stone,
+        [x, x + 1],
+        [y, y + story - 0.5],
+        [s * inner, s * chamber.outer],
+      );
     for (let x = -68.6; x < 0; x += 7.75)
       slit(m, p, (a, h, d) => [x + a, h, s * (chamber.face - d)], y + 2.6);
   }
@@ -140,12 +180,26 @@ function annex(p: Surfaces, s: number) {
   if (s > 0) {
     // "The entrance for the lowest story was on the south side" (1 Kings 6:8).
     const x = -34;
-    const at = (a: number, y: number, d: number): Point => [x + a, y, chamber.face - d];
+    const at = (a: number, y: number, d: number): Point => [
+      x + a,
+      y,
+      chamber.face - d,
+    ];
     m.frame(p.stone, at, 1.9, [floor, floor + 5.6], [-0.42, 0], 0.6);
     m.frame(p.stone, at, 1.6, [floor, floor + 5.3], [-0.24, 0], 0.4);
-    m.block(p.olive, [x - 1.6, x + 1.6], [floor, floor + 5.3], [chamber.face - 0.4, chamber.face + 0.06]);
+    m.block(
+      p.olive,
+      [x - 1.6, x + 1.6],
+      [floor, floor + 5.3],
+      [chamber.face - 0.4, chamber.face + 0.06],
+    );
     for (const a of [-0.8, 0.8])
-      m.block(p.bronze, [x + a - 0.68, x + a + 0.68], [floor + 0.4, floor + 4.9], [chamber.face, chamber.face + 0.1]);
+      m.block(
+        p.bronze,
+        [x + a - 0.68, x + a + 0.68],
+        [floor + 0.4, floor + 4.9],
+        [chamber.face, chamber.face + 0.1],
+      );
   }
   return m.done(name(s));
 }
@@ -242,13 +296,43 @@ function facade(p: Surfaces) {
     tall = floor + 16;
   // The wall between the porch and the hall, with a doorway in steps.
   for (const s of sides) {
-    m.block(p.stone, [lining, west - lining], [floor, roof], [s * (wide + 1.5), s * (half + wall[2])]);
-    m.block(p.carved, [0, lining], [floor, hall.top], [s * (wide + 1.4), s * half]);
-    m.block(p.carved, [west - lining, west], [floor, floor + 26], [s * (wide + 1.4), s * half]);
+    m.block(
+      p.stone,
+      [lining, west - lining],
+      [floor, roof],
+      [s * (wide + 1.5), s * (half + wall[2])],
+    );
+    m.block(
+      p.carved,
+      [0, lining],
+      [floor, hall.top],
+      [s * (wide + 1.4), s * half],
+    );
+    m.block(
+      p.carved,
+      [west - lining, west],
+      [floor, floor + 26],
+      [s * (wide + 1.4), s * half],
+    );
   }
-  m.block(p.stone, [lining, west - lining], [tall + 1.5, roof], [-wide - 1.5, wide + 1.5]);
-  m.block(p.carved, [0, lining], [tall + 1.4, hall.top], [-wide - 1.4, wide + 1.4]);
-  m.block(p.carved, [west - lining, west], [tall + 1.4, floor + 26], [-wide - 1.4, wide + 1.4]);
+  m.block(
+    p.stone,
+    [lining, west - lining],
+    [tall + 1.5, roof],
+    [-wide - 1.5, wide + 1.5],
+  );
+  m.block(
+    p.carved,
+    [0, lining],
+    [tall + 1.4, hall.top],
+    [-wide - 1.4, wide + 1.4],
+  );
+  m.block(
+    p.carved,
+    [west - lining, west],
+    [tall + 1.4, floor + 26],
+    [-wide - 1.4, wide + 1.4],
+  );
   const door = (a: number, y: number, d: number): Point => [west - d, y, a];
   m.frame(p.gold, door, wide + 0.95, [floor, tall + 0.95], [-0.32, 0.3], 0.6);
   m.frame(p.olive, door, wide + 0.45, [floor, tall + 0.45], [0, 4.7], 1.05);
@@ -259,34 +343,104 @@ function facade(p: Surfaces) {
   for (const s of sides)
     for (const k of [0, 1]) {
       const z = s * (wide - 0.14 - 0.3 * k);
-      m.block(p.carved, [0.95, 3.4], [floor + 0.05, tall - 0.1], [z - 0.12, z + 0.12]);
+      m.block(
+        p.carved,
+        [0.95, 3.4],
+        [floor + 0.05, tall - 0.1],
+        [z - 0.12, z + 0.12],
+      );
       for (const y of [floor + 0.5, floor + 8, tall - 0.6])
-        m.block(p.brass, [0.9, 3.45], [y - 0.12, y + 0.12], [z - 0.15, z + 0.15]);
+        m.block(
+          p.brass,
+          [0.9, 3.45],
+          [y - 0.12, y + 0.12],
+          [z - 0.15, z + 0.15],
+        );
     }
   // The porch: ten deep and as wide as the house, open to the east.
   const high = roof + 3;
   const lintel = floor + 25;
   for (const s of sides) {
-    m.block(p.stone, [west, east], [floor, high], [s * (half + lining), s * (half + 5)]);
-    m.block(p.carved, [west, east - 0.5], [floor, floor + 26], [s * half, s * (half + lining)]);
-    m.block(p.gold, [west, east - 0.5], [floor, floor + 0.7], [s * (half - 0.16), s * half]);
-    m.block(p.gold, [west, east - 0.5], [floor + 9.86, floor + 10.14], [s * (half - 0.16), s * half]);
+    m.block(
+      p.stone,
+      [west, east],
+      [floor, high],
+      [s * (half + lining), s * (half + 5)],
+    );
+    m.block(
+      p.carved,
+      [west, east - 0.5],
+      [floor, floor + 26],
+      [s * half, s * (half + lining)],
+    );
+    m.block(
+      p.gold,
+      [west, east - 0.5],
+      [floor, floor + 0.7],
+      [s * (half - 0.16), s * half],
+    );
+    m.block(
+      p.gold,
+      [west, east - 0.5],
+      [floor + 9.86, floor + 10.14],
+      [s * (half - 0.16), s * half],
+    );
     // Stepped edge of the front, like the doorways of the age.
-    m.block(p.stone, [east - 0.5, east], [floor, lintel], [s * (half - 0.5), s * (half + lining)]);
-    m.block(p.stone, [east - 1.1, east - 0.5], [floor, lintel], [s * (half - 0.95), s * (half + lining)]);
-    m.block(p.stone, [east, east + 0.35], [floor, floor + 1.6], [s * (half - 0.8), s * (half + 5.35)]);
+    m.block(
+      p.stone,
+      [east - 0.5, east],
+      [floor, lintel],
+      [s * (half - 0.5), s * (half + lining)],
+    );
+    m.block(
+      p.stone,
+      [east - 1.1, east - 0.5],
+      [floor, lintel],
+      [s * (half - 0.95), s * (half + lining)],
+    );
+    m.block(
+      p.stone,
+      [east, east + 0.35],
+      [floor, floor + 1.6],
+      [s * (half - 0.8), s * (half + 5.35)],
+    );
   }
-  m.block(p.cedar, [east - 2.6, east + 0.12], [lintel, lintel + 1.5], [-half - 1, half + 1]);
-  m.block(p.stone, [east - 2.6, east], [lintel + 1.5, high], [-half - lining, half + lining]);
+  m.block(
+    p.cedar,
+    [east - 2.6, east + 0.12],
+    [lintel, lintel + 1.5],
+    [-half - 1, half + 1],
+  );
+  m.block(
+    p.stone,
+    [east - 2.6, east],
+    [lintel + 1.5, high],
+    [-half - lining, half + lining],
+  );
   // Beam ends in groups of three stand above the lintel. A stone model of a
   // shrine from Khirbet Qeiyafa carries the same row.
   for (let i = -4; i <= 4; i++)
     for (const k of [-0.42, 0, 0.42]) {
       const z = i * 2.35 + k;
-      m.block(p.cedar, [east, east + 0.42], [lintel + 1.75, lintel + 3.2], [z - 0.15, z + 0.15]);
+      m.block(
+        p.cedar,
+        [east, east + 0.42],
+        [lintel + 1.75, lintel + 3.2],
+        [z - 0.15, z + 0.15],
+      );
     }
-  m.block(p.stone, [east, east + 0.55], [lintel + 3.3, lintel + 3.8], [-half - 1.4, half + 1.4]);
-  m.block(p.stone, [east, east + 0.55], [lintel + 1.5, lintel + 1.72], [-half - 1.4, half + 1.4]);
+  m.block(
+    p.stone,
+    [east, east + 0.55],
+    [lintel + 3.3, lintel + 3.8],
+    [-half - 1.4, half + 1.4],
+  );
+  m.block(
+    p.stone,
+    [east, east + 0.55],
+    [lintel + 1.5, lintel + 1.72],
+    [-half - 1.4, half + 1.4],
+  );
   return m.done("front");
 }
 
@@ -297,27 +451,82 @@ function roofs(p: Surfaces) {
   const high = roof + 3;
   // Cedar beams and planks, roofed with rolled plaster (1 Kings 6:9).
   for (let x = hall.west + 2; x < hall.east; x += 4) {
-    m.block(p.cedar, [x - 0.55, x + 0.55], [hall.top - 1.2, hall.top], [-half, half]);
-    m.block(p.gold, [x - 0.62, x + 0.62], [hall.top - 1.32, hall.top - 1.2], [-half, half]);
+    m.block(
+      p.cedar,
+      [x - 0.55, x + 0.55],
+      [hall.top - 1.2, hall.top],
+      [-half, half],
+    );
+    m.block(
+      p.gold,
+      [x - 0.62, x + 0.62],
+      [hall.top - 1.32, hall.top - 1.2],
+      [-half, half],
+    );
     for (let z = -8; z <= 8; z += 4)
       m.shape(p.brass, bloom(0.5), [x, hall.top - 1.34, z]);
   }
   for (const z of [-half + 0.5, half - 0.5, -3.4, 3.4])
-    m.block(p.gold, [hall.west, hall.east], [hall.top - 0.55, hall.top], [z - 0.3, z + 0.3]);
-  m.block(p.cedar, [hall.west, hall.east], [hall.top, hall.top + 0.5], [-half, half]);
-  m.block(p.plaster, [shrine.west - wall[2], porch.west], [hall.top + 0.5, roof], [-outer, outer]);
+    m.block(
+      p.gold,
+      [hall.west, hall.east],
+      [hall.top - 0.55, hall.top],
+      [z - 0.3, z + 0.3],
+    );
+  m.block(
+    p.cedar,
+    [hall.west, hall.east],
+    [hall.top, hall.top + 0.5],
+    [-half, half],
+  );
+  m.block(
+    p.plaster,
+    [shrine.west - wall[2], porch.west],
+    [hall.top + 0.5, roof],
+    [-outer, outer],
+  );
   // The inner sanctuary is a cube of twenty cubits under a house of thirty.
-  m.block(p.carved, [shrine.west, shrine.east], [shrine.top, shrine.top + 0.4], [-half, half]);
+  m.block(
+    p.carved,
+    [shrine.west, shrine.east],
+    [shrine.top, shrine.top + 0.4],
+    [-half, half],
+  );
   for (const a of [-half + 0.4, half - 0.4]) {
-    m.block(p.gold, [shrine.west, shrine.east], [shrine.top - 0.7, shrine.top], [a - 0.4, a + 0.4]);
-    m.block(p.gold, [-50 + a - 0.4, -50 + a + 0.4], [shrine.top - 0.7, shrine.top], [-half, half]);
+    m.block(
+      p.gold,
+      [shrine.west, shrine.east],
+      [shrine.top - 0.7, shrine.top],
+      [a - 0.4, a + 0.4],
+    );
+    m.block(
+      p.gold,
+      [-50 + a - 0.4, -50 + a + 0.4],
+      [shrine.top - 0.7, shrine.top],
+      [-half, half],
+    );
   }
   const { west, east } = porch;
-  m.block(p.cedar, [west, east - 2.6], [floor + 26, floor + 26.5], [-half, half]);
+  m.block(
+    p.cedar,
+    [west, east - 2.6],
+    [floor + 26, floor + 26.5],
+    [-half, half],
+  );
   for (let x = west + 1.2; x < east - 2; x += 2.4)
-    m.block(p.cedar, [x - 0.4, x + 0.4], [floor + 25.2, floor + 26], [-half, half]);
+    m.block(
+      p.cedar,
+      [x - 0.4, x + 0.4],
+      [floor + 25.2, floor + 26],
+      [-half, half],
+    );
   m.block(p.plaster, [west, east], [high - 0.6, high], [-half - 5, half + 5]);
-  m.block(p.stone, [west - 0.01, west + 1], [roof - 1, high], [-half - 5, half + 5]);
+  m.block(
+    p.stone,
+    [west - 0.01, west + 1],
+    [roof - 1, high],
+    [-half - 5, half + 5],
+  );
   for (const s of sides) {
     cornice(m, p, [shrine.west - wall[2], west], roof, s * outer, s);
     cornice(m, p, [west, east], high, s * (half + 5), s);
@@ -346,8 +555,18 @@ function core(p: Surfaces) {
   m.base = floor;
   const { west, east, side } = platform;
   m.block(p.stone, [west, east], [0, floor - 0.55], [-side, side]);
-  m.block(p.stone, [west - 0.35, east + 0.35], [0, 0.7], [-side - 0.35, side + 0.35]);
-  m.block(p.stone, [west - 0.3, east + 0.3], [floor - 0.55, floor - 0.03], [-side - 0.3, side + 0.3]);
+  m.block(
+    p.stone,
+    [west - 0.35, east + 0.35],
+    [0, 0.7],
+    [-side - 0.35, side + 0.35],
+  );
+  m.block(
+    p.stone,
+    [west - 0.3, east + 0.3],
+    [floor - 0.55, floor - 0.03],
+    [-side - 0.3, side + 0.3],
+  );
   for (let i = 1; i < steps.count; i++) {
     const y = floor * (1 - i / steps.count);
     m.block(
@@ -366,13 +585,11 @@ function core(p: Surfaces) {
     );
   const paved = new T.PlaneGeometry(1, 1).rotateX(-PI / 2);
   const lay = (mat: T.MeshStandardMaterial, x: Span, z: Span, y: number) =>
-    m.shape(
-      mat,
-      paved
-        .clone()
-        .scale(x[1] - x[0], 1, z[1] - z[0]),
-      [(x[0] + x[1]) / 2, y, (z[0] + z[1]) / 2],
-    );
+    m.shape(mat, paved.clone().scale(x[1] - x[0], 1, z[1] - z[0]), [
+      (x[0] + x[1]) / 2,
+      y,
+      (z[0] + z[1]) / 2,
+    ]);
   lay(p.paving, [west, east], [-side, side], floor - 0.02);
   lay(p.paving, [porch.west, porch.east + 0.4], [-half, half], floor);
   // He overlaid the floor with gold, inside and out (1 Kings 6:30).
@@ -429,14 +646,22 @@ function screen(p: Surfaces) {
   );
   m.shape(
     p.gold,
-    new T.ExtrudeGeometry(spandrel, { depth: 0.5, bevelEnabled: false }).rotateY(PI / 2),
+    new T.ExtrudeGeometry(spandrel, {
+      depth: 0.5,
+      bevelEnabled: false,
+    }).rotateY(PI / 2),
     [x[0], 0, 0],
   );
   for (const y of [floor + 19.86]) {
     m.block(p.gold, [x[1], x[1] + 0.2], [y, y + 0.28], [-half, half]);
   }
   for (const s of sides)
-    m.block(p.gold, [x[1], x[1] + 0.16], [floor, floor + 0.7], [s * (wide + 1.3), s * half]);
+    m.block(
+      p.gold,
+      [x[1], x[1] + 0.16],
+      [floor, floor + 0.7],
+      [s * (wide + 1.3), s * half],
+    );
   // Swags of linked chain hang across the front.
   for (let k = -2; k <= 2; k++) {
     const width = 3.8;
@@ -451,9 +676,17 @@ function screen(p: Surfaces) {
         width * (k + u - 0.5),
       ]);
     }
-    m.shape(p.gold, bloom(0.42).rotateZ(PI / 2), [x[1] + 0.2, floor + 18.95, width * (k + 0.5)]);
+    m.shape(p.gold, bloom(0.42).rotateZ(PI / 2), [
+      x[1] + 0.2,
+      floor + 18.95,
+      width * (k + 0.5),
+    ]);
   }
-  m.shape(p.gold, bloom(0.42).rotateZ(PI / 2), [x[1] + 0.2, floor + 18.95, -9.5]);
+  m.shape(p.gold, bloom(0.42).rotateZ(PI / 2), [
+    x[1] + 0.2,
+    floor + 18.95,
+    -9.5,
+  ]);
   const group = m.done("screen");
   for (const s of sides) {
     const leaf = new Build();
@@ -481,10 +714,16 @@ function screen(p: Surfaces) {
   );
   gable.shape(
     p.gold,
-    new T.ExtrudeGeometry(tri, { depth: 0.3, bevelEnabled: false }).rotateY(PI / 2),
+    new T.ExtrudeGeometry(tri, { depth: 0.3, bevelEnabled: false }).rotateY(
+      PI / 2,
+    ),
     [shrine.east - 0.45, 0, 0],
   );
-  gable.shape(p.brass, bloom(0.6).rotateZ(PI / 2), [shrine.east - 0.13, tall + 0.95, 0]);
+  gable.shape(p.brass, bloom(0.6).rotateZ(PI / 2), [
+    shrine.east - 0.13,
+    tall + 0.95,
+    0,
+  ]);
   group.add(gable.done("screen"));
   return group;
 }
@@ -497,14 +736,19 @@ function veil(p: Surfaces, fabric: T.MeshStandardMaterial) {
   const rod = new Build();
   rod.rod(p.gold, [0, floor + 13.2, -6], [0, floor + 13.2, 6], 0.13, 0.13, 16);
   for (const s of sides)
-    rod.shape(p.brass, new T.SphereGeometry(0.24, 16, 12), [0, floor + 13.2, s * 6.05]);
+    rod.shape(p.brass, new T.SphereGeometry(0.24, 16, 12), [
+      0,
+      floor + 13.2,
+      s * 6.05,
+    ]);
   group.add(rod.finish(0));
   for (const s of sides) {
     const cloth = new Build();
     cloth.sheet(fabric, 110, 20, [1, 2.2], (u, v) => {
       const d = 5.9 * u;
       const fold =
-        0.13 * sin(9 * d + 1.2 * v) + 0.06 * cos(21 * d - 2 * v) * (1 - 0.5 * v);
+        0.13 * sin(9 * d + 1.2 * v) +
+        0.06 * cos(21 * d - 2 * v) * (1 - 0.5 * v);
       return [fold, floor + 0.06 + 13.05 * v, -s * d];
     });
     for (let i = 0; i < 16; i++)
@@ -527,7 +771,12 @@ function veil(p: Surfaces, fabric: T.MeshStandardMaterial) {
 // (1 Kings 6:36). The same wall is repeated around the great court (7:12).
 function enclosure(
   p: Surfaces,
-  { west, east, north, south }: Record<"west" | "east" | "north" | "south", number>,
+  {
+    west,
+    east,
+    north,
+    south,
+  }: Record<"west" | "east" | "north" | "south", number>,
   gates: { side: "east" | "south" | "north"; at: number; half: number }[],
   scale: number,
 ) {
@@ -535,15 +784,28 @@ function enclosure(
   const course = 1.35 * scale;
   const thick = 1.1 * scale;
   const run = (along: "x" | "z", from: number, to: number, line: number) => {
-    const put = (mat: T.MeshStandardMaterial, h: Span, t: number, inset = 0) => {
+    const put = (
+      mat: T.MeshStandardMaterial,
+      h: Span,
+      t: number,
+      inset = 0,
+    ) => {
       const u: Span = [from + inset, to - inset],
         d: Span = [line - t, line + t];
       m.block(mat, along === "x" ? u : d, h, along === "x" ? d : u);
     };
     for (let k = 0; k < 3; k++)
-      put(p.stone, [k * course + (k ? 0.05 : 0), (k + 1) * course], thick - 0.04 * k);
+      put(
+        p.stone,
+        [k * course + (k ? 0.05 : 0), (k + 1) * course],
+        thick - 0.04 * k,
+      );
     put(p.cedar, [3 * course, 3 * course + 0.62 * scale], thick - 0.18);
-    put(p.stone, [3 * course + 0.62 * scale, 3 * course + 0.95 * scale], thick + 0.1);
+    put(
+      p.stone,
+      [3 * course + 0.62 * scale, 3 * course + 0.95 * scale],
+      thick + 0.1,
+    );
     for (let u = from + 1.5; u < to - 1; u += 3)
       for (const s of sides) {
         const a: Span = [u - 0.3, u + 0.3],
@@ -574,8 +836,18 @@ function enclosure(
         const box = (mat: T.MeshStandardMaterial, u: Span, h: Span, d: Span) =>
           m.block(mat, along === "x" ? u : d, h, along === "x" ? d : u);
         box(p.stone, [c - 2, c + 2], [0, tall], [line - 2.4, line + 2.4]);
-        box(p.stone, [c - 2.25, c + 2.25], [0, 0.9], [line - 2.65, line + 2.65]);
-        box(p.stone, [c - 2.35, c + 2.35], [tall, tall + 0.7], [line - 2.75, line + 2.75]);
+        box(
+          p.stone,
+          [c - 2.25, c + 2.25],
+          [0, 0.9],
+          [line - 2.65, line + 2.65],
+        );
+        box(
+          p.stone,
+          [c - 2.35, c + 2.35],
+          [tall, tall + 0.7],
+          [line - 2.75, line + 2.75],
+        );
         for (let k = 0; k < 2; k++)
           box(
             p.stone,
@@ -585,7 +857,10 @@ function enclosure(
           );
         const inward = Math.sign(-line);
         const door = gate.at + s * (gate.half - 0.16);
-        const d: Span = [line + inward * 2.5, line + inward * (2.5 + gate.half - 0.6)];
+        const d: Span = [
+          line + inward * 2.5,
+          line + inward * (2.5 + gate.half - 0.6),
+        ];
         box(p.bronze, [door - 0.14, door + 0.14], [0.12, tall - 0.9], d);
         for (const e of sides)
           for (let i = 0; i < 2; i++)
@@ -606,7 +881,12 @@ function enclosure(
               );
             }
         for (const y of [0.9, 3.6, 6.4])
-          box(p.brass, [door - 0.2, door + 0.2], [y * scale, (y + 0.3) * scale], d);
+          box(
+            p.brass,
+            [door - 0.2, door + 0.2],
+            [y * scale, (y + 0.3) * scale],
+            d,
+          );
       }
     }
     run(along, at, to, line);
@@ -622,8 +902,18 @@ function palace(p: Surfaces) {
   const y = -4;
   const hallOf = (x: Span, z: Span, h: number, rows: number) => {
     m.block(p.stone, x, [y, y + h], z);
-    m.block(p.stone, [x[0] - 0.4, x[1] + 0.4], [y, y + 1.4], [z[0] - 0.4, z[1] + 0.4]);
-    m.block(p.plaster, [x[0] + 1, x[1] - 1], [y + h, y + h + 0.1], [z[0] + 1, z[1] - 1]);
+    m.block(
+      p.stone,
+      [x[0] - 0.4, x[1] + 0.4],
+      [y, y + 1.4],
+      [z[0] - 0.4, z[1] + 0.4],
+    );
+    m.block(
+      p.plaster,
+      [x[0] + 1, x[1] - 1],
+      [y + h, y + h + 0.1],
+      [z[0] + 1, z[1] - 1],
+    );
     cornice(m, p, x, y + h, z[0], -1);
     cornice(m, p, x, y + h, z[1], 1);
     cornice(m, p, z, y + h, x[0], -1, 1, true);
@@ -687,7 +977,12 @@ export function structures(p: Surfaces, fabric: T.MeshStandardMaterial) {
   inner.add(
     enclosure(
       p,
-      { west: court.west, east: court.east, north: -court.side, south: court.side },
+      {
+        west: court.west,
+        east: court.east,
+        north: -court.side,
+        south: court.side,
+      },
       [
         { side: "east", at: 0, half: court.gate },
         { side: "north", at: 18, half: 6 },

@@ -1,13 +1,13 @@
 import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import Layout from "@/components/layout";
-import { MODELS_URL, TABERNACLE_URL } from "@/lib/links";
+import { MODELS_URL, TABERNACLE_URL, TEMPLE_URL } from "@/lib/links";
 import { generatePageMetadata } from "@/lib/metadata";
 
 export const metadata = generatePageMetadata({
   title: "Modelos bíblicos",
   description:
-    "Explore o Tabernáculo de Moisés em 3D e confira as passagens bíblicas que orientaram a reconstrução.",
+    "Explore em 3D o Tabernáculo de Moisés e o Templo de Salomão e confira as passagens bíblicas que orientaram cada reconstrução.",
   path: MODELS_URL,
 });
 
@@ -20,6 +20,16 @@ const models = [
     alt: "Vista do pátio com o altar de bronze, a bacia e a entrada do Tabernáculo",
     description:
       "Percorra o pátio, entre no Santo Lugar e acompanhe as cerimônias dos sacerdotes. Selecione um objeto para ler o que a Bíblia diz sobre ele e descobrir quais detalhes foram estimados na reconstrução.",
+    requirement: "Requer um navegador com suporte a WebGPU.",
+  },
+  {
+    title: "O Templo de Salomão",
+    reference: "1 Reis 5–8 · 2 Crônicas 2–7",
+    href: TEMPLE_URL,
+    image: "/home/templo.jpg",
+    alt: "Vista do templo de pedra com as colunas Jaquim e Boaz, o altar de bronze e o Mar de bronze",
+    description:
+      "Atravesse os pátios, entre no salão revestido de ouro e veja a inauguração, da chegada da arca à festa. Em cada lugar, o texto separa o que está na Bíblia, o que vem da história e da arqueologia e o que nós imaginamos.",
     requirement: "Requer um navegador com suporte a WebGPU.",
   },
 ];

@@ -8,7 +8,13 @@ import type { Face } from "../rig.js";
 import type { Dress } from "../wardrobe.js";
 import { Effects } from "./effects.js";
 import { Stains } from "./blood.js";
-import type { Animal, Beat, Copy, Lesson, Step as Tabernacle } from "./lessons.js";
+import type {
+  Animal,
+  Beat,
+  Copy,
+  Lesson,
+  Step as Tabernacle,
+} from "./lessons.js";
 import { ewer, firepan, loaf, spread, vessel } from "./models.js";
 import type { Run } from "./run.js";
 import type { Scene } from "./scenes.js";

@@ -41,16 +41,9 @@ export function ground(x: number, z: number) {
   const { count, tread, side } = steps;
   if (Math.abs(x - altar.x) < altar.half && Math.abs(z) < altar.half)
     return altar.top;
-  if (
-    Math.abs(x - altar.x) < ramp.half &&
-    z >= altar.half &&
-    z < ramp.from
-  )
+  if (Math.abs(x - altar.x) < ramp.half && z >= altar.half && z < ramp.from)
     return rampHeight(z);
-  if (
-    Math.abs(x - stage.x) < stage.width / 2 &&
-    Math.abs(z) < stage.width / 2
-  )
+  if (Math.abs(x - stage.x) < stage.width / 2 && Math.abs(z) < stage.width / 2)
     return stage.height;
   if (Math.abs(z) > platform.side || x < platform.west) return 0;
   if (x <= platform.east) return floor;

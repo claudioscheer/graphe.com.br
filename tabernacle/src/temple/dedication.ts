@@ -58,7 +58,7 @@ const who = {
   solomon: tr("King Solomon", "Rei Salomão", "Rey Salomón"),
   priests: tr("Priests", "Sacerdotes", "Sacerdotes"),
   priest: tr("Priest", "Sacerdote", "Sacerdote"),
-  levites: tr("Levites", "Levitas", "Levitas"),
+  singer: tr("Levite singer", "Cantor levita", "Cantor levita"),
   elder: tr("Elder of Israel", "Ancião de Israel", "Anciano de Israel"),
   man: tr("Israelite", "Israelita", "Israelita"),
   people: tr("The people", "O povo", "El pueblo"),
@@ -95,24 +95,24 @@ const doing = {
     "Abençoa a assembleia",
     "Bendice a la asamblea",
   ),
-  prays: tr(
-    "Kneels and prays",
-    "Ajoelha-se e ora",
-    "Se arrodilla y ora",
-  ),
+  prays: tr("Kneels and prays", "Ajoelha-se e ora", "Se arrodilla y ora"),
   listens: tr("Listens", "Ouve", "Escucha"),
   bows: tr(
     "Bows to the pavement",
     "Inclina-se até o chão",
     "Se inclina hasta el suelo",
   ),
-  offers: tr(
-    "Leads the offerings",
-    "Conduz as ofertas",
-    "Dirige las ofrendas",
+  offers: tr("Leads the offerings", "Conduz as ofertas", "Dirige las ofrendas"),
+  receives: tr(
+    "Receives the offerings",
+    "Recebe as ofertas",
+    "Recibe las ofrendas",
   ),
-  receives: tr("Receives the offerings", "Recebe as ofertas", "Recibe las ofrendas"),
-  home: tr("Goes home joyful", "Volta alegre para casa", "Vuelve alegre a casa"),
+  home: tr(
+    "Goes home joyful",
+    "Volta alegre para casa",
+    "Vuelve alegre a casa",
+  ),
   farewell: tr("Sends the people home", "Despede o povo", "Despide al pueblo"),
 };
 
@@ -151,7 +151,12 @@ function shroud() {
       1 +
       0.035 * low * Math.sin(a * 17 + 1.3 * Math.sin(a * 3)) +
       0.012 * Math.sin(a * 7 + y * 4);
-    p.setXYZ(i, x * fold * round(Math.cos(a)), y, z * fold * round(Math.sin(a)));
+    p.setXYZ(
+      i,
+      x * fold * round(Math.cos(a)),
+      y,
+      z * fold * round(Math.sin(a)),
+    );
     c.copy(y < 0.56 ? fringe : blue).multiplyScalar(
       1 - 0.22 * low * (0.5 - 0.5 * Math.sin(a * 17 + 1.3 * Math.sin(a * 3))),
     );
@@ -366,14 +371,30 @@ export function dedicationStage(
     );
   const singers = (s: Stage<Beat>) => [
     company(s, "harps", "harpist", () =>
-      rows(4, [91, 93.6, 2.6], [-24, 24, 3], west, i => ({
-        size: 0.96 + 0.02 * (i % 4),
-      }), undefined, 0.12),
+      rows(
+        4,
+        [91, 93.6, 2.6],
+        [-24, 24, 3],
+        west,
+        i => ({
+          size: 0.96 + 0.02 * (i % 4),
+        }),
+        undefined,
+        0.12,
+      ),
     ),
     company(s, "cymbals", "cymbalist", () =>
-      rows(6, [96.4, 96.4, 2], [-18, 18, 4], west, i => ({
-        size: 0.96 + 0.02 * (i % 4),
-      }), undefined, 0.12),
+      rows(
+        6,
+        [96.4, 96.4, 2],
+        [-18, 18, 4],
+        west,
+        i => ({
+          size: 0.96 + 0.02 * (i % 4),
+        }),
+        undefined,
+        0.12,
+      ),
     ),
   ];
 
@@ -478,11 +499,11 @@ export function dedicationStage(
     });
     return ox;
   };
-  const shot = (
-    from: Shot["from"],
-    to?: Shot["from"],
-    fov = 42,
-  ): Shot => ({ from, to, fov });
+  const shot = (from: Shot["from"], to?: Shot["from"], fov = 42): Shot => ({
+    from,
+    to,
+    fov,
+  });
   const still = (crowds: Crowd[]) =>
     crowds.forEach(c => c.every(() => ["calm", 0]));
   // Everyone goes down in turn, the nearest first.
@@ -549,7 +570,14 @@ export function dedicationStage(
         rows(13, [134, 142, 2.6], [-3.6, 3.6, 2.4], west, dressed),
       );
       const start = after.members.map(m => m.x);
-      const followers = new Track([[0, 0], [20, 0]], 0, 1.5);
+      const followers = new Track(
+        [
+          [0, 0],
+          [20, 0],
+        ],
+        0,
+        1.5,
+      );
       return {
         shot: shot(
           [
@@ -576,9 +604,7 @@ export function dedicationStage(
             after.put(i, start[i] - travelled, m.z, west),
           );
           after.every(i =>
-            speed > 0.05
-              ? ["walk", travelled / 2.1 + i * 0.13]
-              : ["calm", 0],
+            speed > 0.05 ? ["walk", travelled / 2.1 + i * 0.13] : ["calm", 0],
           );
         },
       };
@@ -607,23 +633,59 @@ export function dedicationStage(
       );
       const man = s.actor("elder", "israelite", who.man, doing.brings);
       const ox = bullock(s, 0);
-      man.walk([[99.5, -13.6], [91.2, -18.2]], 0, 1.35, west + 0.5);
-      ox.walk([[103.6, -12.2], [94.2, -17.4]], 0, 1.35, west + 0.35);
+      man.walk(
+        [
+          [99.5, -13.6],
+          [91.2, -18.2],
+        ],
+        0,
+        1.35,
+        west + 0.5,
+      );
+      ox.walk(
+        [
+          [103.6, -12.2],
+          [94.2, -17.4],
+        ],
+        0,
+        1.35,
+        west + 0.35,
+      );
       const flock = company(s, "flock", "sheep", () =>
-        rows(21, [92, 101, 1.7], [-44, -31, 3], (x, z) => toward([x, z], [84, -29]), i => ({
-          size: 0.9 + 0.04 * (i % 4),
-          robe: coats[(i * 3) % 4],
-        })),
+        rows(
+          21,
+          [92, 101, 1.7],
+          [-44, -31, 3],
+          (x, z) => toward([x, z], [84, -29]),
+          i => ({
+            size: 0.9 + 0.04 * (i % 4),
+            robe: coats[(i * 3) % 4],
+          }),
+        ),
       );
       const cattle = company(s, "cattle", "ox", () =>
-        rows(22, [97, 101, 3.4], [-7, 7, 6.6], west + 0.4, i => ({
-          size: 0.95 + 0.03 * (i % 3),
-          robe: hides[(i * 3 + 1) % 4],
-        }), undefined, 0.2),
+        rows(
+          22,
+          [97, 101, 3.4],
+          [-7, 7, 6.6],
+          west + 0.4,
+          i => ({
+            size: 0.95 + 0.03 * (i % 3),
+            robe: hides[(i * 3 + 1) % 4],
+          }),
+          undefined,
+          0.2,
+        ),
       );
       const people = [
         company(s, "bringers", "man", () =>
-          rows(23, [74, 90, 2.3], [-47, -41, 2.6], (x, z) => toward([x, z], [84, -27]), dressed),
+          rows(
+            23,
+            [74, 90, 2.3],
+            [-47, -41, 2.6],
+            (x, z) => toward([x, z], [84, -27]),
+            dressed,
+          ),
         ),
       ];
       return {
@@ -641,10 +703,7 @@ export function dedicationStage(
         fire: 0.85,
         still: 6,
         update(t) {
-          king.pose(
-            { look: king.local(v(84, 2, -27)), ...foldedHands() },
-            t,
-          );
+          king.pose({ look: king.local(v(84, 2, -27)), ...foldedHands() }, t);
           guards.forEach(g =>
             g.pose({ look: v(0, 3.3, -6), ...foldedHands() }, t),
           );
@@ -757,7 +816,7 @@ export function dedicationStage(
         s,
         "moses",
         "linen",
-        who.levites,
+        who.singer,
         doing.sings,
         [76.2, -17.2],
         west,
@@ -766,7 +825,7 @@ export function dedicationStage(
         s,
         "young",
         "linen",
-        who.levites,
+        who.singer,
         doing.sings,
         [76, -20.6],
         west,
@@ -791,7 +850,10 @@ export function dedicationStage(
           cymbals.every(() => ["play", t * 0.5]);
           const k = 0.35 + 0.62 * smoothstep(t, 0.6, 2.6);
           const sway = 0.05 * Math.sin(t * 1.25);
-          lead.pose({ ...praying(k, sway), look: v(0, 4.4, -5), lean: -0.04 }, t);
+          lead.pose(
+            { ...praying(k, sway), look: v(0, 4.4, -5), lean: -0.04 },
+            t,
+          );
           second.pose(
             { ...praying(k * 0.94, -sway), look: v(0, 4.3, -5), lean: -0.03 },
             t,
@@ -805,9 +867,33 @@ export function dedicationStage(
       const line = trumpets(s);
       const men = (
         [
-          ["priest", [[10, 1.6], [24, 4.4], [31, 9]], 0.2],
-          ["young", [[9, -1.6], [24, -4.8], [30, -10]], 0.9],
-          ["elder", [[6.5, 0.2], [23, 0.4], [28.4, 1.4]], 1.8],
+          [
+            "priest",
+            [
+              [10, 1.6],
+              [24, 4.4],
+              [31, 9],
+            ],
+            0.2,
+          ],
+          [
+            "young",
+            [
+              [9, -1.6],
+              [24, -4.8],
+              [30, -10],
+            ],
+            0.9,
+          ],
+          [
+            "elder",
+            [
+              [6.5, 0.2],
+              [23, 0.4],
+              [28.4, 1.4],
+            ],
+            1.8,
+          ],
         ] as [Face, Spot[], number][]
       ).map(([face, points, start], i) => {
         const a = s.actor(face, "priest", who.priest, doing.back, i < 2);
@@ -994,8 +1080,24 @@ export function dedicationStage(
       );
       const man = s.actor("moses", "israelite", who.man, doing.brings);
       const ox = bullock(s, 1);
-      man.walk([[84, 30.6], [74.4, 27.6]], 0, 1.35, west);
-      ox.walk([[88, 32], [77.8, 28.8]], 0, 1.35, west + 0.1);
+      man.walk(
+        [
+          [84, 30.6],
+          [74.4, 27.6],
+        ],
+        0,
+        1.35,
+        west,
+      );
+      ox.walk(
+        [
+          [88, 32],
+          [77.8, 28.8],
+        ],
+        0,
+        1.35,
+        west + 0.1,
+      );
       const flock = company(s, "flocks", "sheep", () =>
         rows(31, [79, 97, 2], [35, 47, 3], west + 0.2, i => ({
           size: 0.9 + 0.04 * (i % 4),
@@ -1003,10 +1105,18 @@ export function dedicationStage(
         })),
       );
       const cattle = company(s, "herds", "ox", () =>
-        rows(32, [86, 99, 4.2], [9, 26, 5.6], west + 0.15, i => ({
-          size: 0.95 + 0.03 * (i % 3),
-          robe: hides[(i * 3 + 1) % 4],
-        }), undefined, 0.2),
+        rows(
+          32,
+          [86, 99, 4.2],
+          [9, 26, 5.6],
+          west + 0.15,
+          i => ({
+            size: 0.95 + 0.03 * (i % 3),
+            robe: hides[(i * 3 + 1) % 4],
+          }),
+          undefined,
+          0.2,
+        ),
       );
       const keepers = company(s, "keepers", "man", () =>
         rows(33, [94, 99.4, 5.4], [30.6, 31.2, 9], west, dressed),
@@ -1062,7 +1172,10 @@ export function dedicationStage(
             },
             t,
           );
-          man.pose({ look: v(0, 3, -6), right: fist(1, v(0.42, 2.05, -0.1)) }, t);
+          man.pose(
+            { look: v(0, 3, -6), right: fist(1, v(0.42, 2.05, -0.1)) },
+            t,
+          );
           ox.creature.pose(
             { travelled: ox.step.travelled, speed: ox.step.speed, dip: 0.12 },
             t,
@@ -1089,8 +1202,22 @@ export function dedicationStage(
         east - 0.3,
       );
       const family: [Face, Dress, Spot[]][] = [
-        ["elder", "israelite", [[109, 0.6], [128, 5.4]]],
-        ["young", "attendant", [[107, 3.2], [126, 8.2]]],
+        [
+          "elder",
+          "israelite",
+          [
+            [109, 0.6],
+            [128, 5.4],
+          ],
+        ],
+        [
+          "young",
+          "attendant",
+          [
+            [107, 3.2],
+            [126, 8.2],
+          ],
+        ],
       ];
       const walkers = family.map(([face, dress, points], i) => {
         const a = s.actor(face, dress, who.man, doing.home, !i);
@@ -1101,10 +1228,29 @@ export function dedicationStage(
         rows(41, [91.4, 105, 3.1], [-3.4, 6, 3.1], east, dressed),
       );
       const start = going.members.map(m => [m.x, m.z]);
-      const path = new Track([[0, 0], [24, 0]], 0, 1.5);
+      const path = new Track(
+        [
+          [0, 0],
+          [24, 0],
+        ],
+        0,
+        1.5,
+      );
       const joyful = company(s, "joyful", "youth", () => [
-        ...rows(42, [110, 134, 2.4], [-19, -11, 2.8], (x, z) => toward([x, z], [118, 0]), dressed),
-        ...rows(43, [108, 124, 2.4], [15, 21, 2.8], (x, z) => toward([x, z], [118, 0]), dressed),
+        ...rows(
+          42,
+          [110, 134, 2.4],
+          [-19, -11, 2.8],
+          (x, z) => toward([x, z], [118, 0]),
+          dressed,
+        ),
+        ...rows(
+          43,
+          [108, 124, 2.4],
+          [15, 21, 2.8],
+          (x, z) => toward([x, z], [118, 0]),
+          dressed,
+        ),
       ]);
       return {
         shot: shot(
@@ -1190,7 +1336,11 @@ function stones(seed: number) {
     const r = 2.35 - 0.16 * row - (i % 3 === 2 ? 0.9 : 0);
     o.position.set(r * Math.cos(a), 0.2 + 0.36 * row, r * Math.sin(a));
     o.rotation.set(random() * 3, random() * 3, random() * 3);
-    o.scale.set(0.3 + 0.16 * random(), 0.24 + 0.08 * random(), 0.3 + 0.14 * random());
+    o.scale.set(
+      0.3 + 0.16 * random(),
+      0.24 + 0.08 * random(),
+      0.3 + 0.14 * random(),
+    );
     o.updateMatrix();
     mesh.setMatrixAt(i, o.matrix);
   }

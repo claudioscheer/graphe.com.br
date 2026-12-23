@@ -64,7 +64,11 @@ export function lyre() {
   ];
   const strings = Array.from({ length: 8 }, (_, i) => {
     const x = -0.17 + i * 0.048;
-    return line(0.004, [x * 0.8, -0.1, -0.065], [x * 1.12, 0.77 - (x + 0.17) * 0.24, -0.03]);
+    return line(
+      0.004,
+      [x * 0.8, -0.1, -0.065],
+      [x * 1.12, 0.77 - (x + 0.17) * 0.24, -0.03],
+    );
   });
   const group = new T.Group();
   group.add(piece(frame, wood), piece(strings, brass));

@@ -17,9 +17,14 @@ export class Run<S extends Beat = Step> {
   }
   // Leave time to read the caption after the slower gestures finish.
   get duration() {
-    const { visual = "", caption, site, seconds } = this.step as Partial<Step> &
-      Beat;
-    const gesture = seconds ??
+    const {
+      visual = "",
+      caption,
+      site,
+      seconds,
+    } = this.step as Partial<Step> & Beat;
+    const gesture =
+      seconds ??
       (["dedicate", "linen", "change", "cleanse", "fire"].includes(visual) ||
       site === "table"
         ? 12.5
@@ -41,9 +46,10 @@ export class Run<S extends Beat = Step> {
   }
   get indoor() {
     const { site, visual, indoor } = this.step as Partial<Step> & Beat;
-    return indoor ?? (
-      ["lamp", "table", "ark", "incense"].includes(site) ||
-      (site === "veil" && visual !== "turn")
+    return (
+      indoor ??
+      (["lamp", "table", "ark", "incense"].includes(site) ||
+        (site === "veil" && visual !== "turn"))
     );
   }
   seek(index: number) {

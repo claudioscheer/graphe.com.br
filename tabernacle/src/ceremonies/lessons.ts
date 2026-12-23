@@ -2,7 +2,11 @@ import type { Lang } from "../text.js";
 export const tr = (en: string, pt: string, es: string) => ({ en, pt, es });
 export type Copy = Record<Lang, string>;
 export type Actor =
-  "israelite" | "priest" | "high-priest" | "moses" | "attendant";
+  | "israelite"
+  | "priest"
+  | "high-priest"
+  | "moses"
+  | "attendant";
 export type Site =
   | "entrance"
   | "basin"

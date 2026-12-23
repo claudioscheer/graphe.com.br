@@ -7,3 +7,4 @@ export const PLAY_TELEGRAM_URL = "https://t.me/graphebiblesoftware";
 
 export const MODELS_URL = "/modelos";
 export const TABERNACLE_URL = "/pt/tabernaculo/";
+export const TEMPLE_URL = "/pt/templo-de-salomao/";

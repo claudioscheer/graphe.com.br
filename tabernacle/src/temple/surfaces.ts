@@ -137,8 +137,7 @@ class Tile {
     const low = this.blurred(spread);
     const map = this.canvas(data =>
       this.each((_x, _y, i) => {
-        const k =
-          1 - hollow * clamp((low[i] - this.h[i]) * gain, -0.25, 1);
+        const k = 1 - hollow * clamp((low[i] - this.h[i]) * gain, -0.25, 1);
         for (let j = 0; j < 3; j++)
           data[4 * i + j] =
             255 * clamp(this.rgb[3 * i + j] * k, 0, 1) ** (1 / 2.2);
@@ -179,8 +178,10 @@ function grain(n: number, seed: number) {
     const a = f * f * (3 - 2 * f),
       b = g * g * (3 - 2 * g);
     const at = (p: number, q: number) =>
-      v[(((q % cells) + cells) % cells % size) * size +
-        (((p % cells) + cells) % cells % size)];
+      v[
+        ((((q % cells) + cells) % cells) % size) * size +
+          ((((p % cells) + cells) % cells) % size)
+      ];
     return lerp(
       lerp(at(i, j), at(i + 1, j), a),
       lerp(at(i, j + 1), at(i + 1, j + 1), a),
@@ -197,7 +198,13 @@ type Look = {
   tile: [number, number];
   relief?: number;
 };
-function finish(tile: Tile, look: Look, hollow = 0.5, spread = 12, gain = 0.06) {
+function finish(
+  tile: Tile,
+  look: Look,
+  hollow = 0.5,
+  spread = 12,
+  gain = 0.06,
+) {
   const mat = new T.MeshStandardMaterial({
     color: look.color ?? 0xffffff,
     map: tile.color(hollow, spread, gain),
@@ -247,8 +254,7 @@ function masonry(kind: "wall" | "paving") {
       mid = noise(x, y, 23);
     const joint = smoothstep(edge, 0.6, 3.4 + 2 * mid);
     const boss = wall ? 3.2 * smoothstep(edge, 13, 20) : 0;
-    t.h[i] =
-      7 * joint + boss * (0.7 + 0.6 * mid) + 1.7 * pit + 2 * mid * joint;
+    t.h[i] = 7 * joint + boss * (0.7 + 0.6 * mid) + 1.7 * pit + 2 * mid * joint;
     c.copy(pale).lerp(honey, 0.62 * b.warm + 0.3 * (big - 0.4));
     const k =
       (0.84 + 0.2 * b.tone + 0.12 * pit + 0.1 * (mid - 0.5)) *
@@ -272,7 +278,8 @@ function beaten(t: Tile, seed: number, amount: number) {
   const noise = grain(t.n, seed);
   t.each((x, y, i) => {
     t.h[i] +=
-      amount * (noise(x, y, 32) + 0.55 * noise(x, y, 61) + 0.7 * noise(x, y, 9));
+      amount *
+      (noise(x, y, 32) + 0.55 * noise(x, y, 61) + 0.7 * noise(x, y, 9));
   });
 }
 const gilt = new T.Color(0xf8c766);
@@ -309,7 +316,16 @@ function carved() {
     t.flower([x, 50], 32, 9);
     t.oval([x, 974], 15, 25, 12);
     t.oval([x, 946], 6, 9, 8);
-    t.ridge([[x + 17, 974], [x + 42, 958], [x + 68, 974]], 4, 4, 5);
+    t.ridge(
+      [
+        [x + 17, 974],
+        [x + 42, 958],
+        [x + 68, 974],
+      ],
+      4,
+      4,
+      5,
+    );
   }
   palm(t, 0, 920);
   cherub(t, mid, 916);
@@ -374,15 +390,21 @@ function palm(t: Tile, x: number, foot: number) {
     );
     for (let k = 0; k < 12; k++)
       t.oval(
-        [
-          x + s * (52 + 12 * sin(k * 2.4) * (1 - k / 20)),
-          crown + 58 + k * 9,
-        ],
+        [x + s * (52 + 12 * sin(k * 2.4) * (1 - k / 20)), crown + 58 + k * 9],
         9,
         11,
         13 + (k % 3),
       );
-    t.ridge([[x + s * 8, crown + 8], [x + s * 42, crown + 14], [x + s * 52, crown + 54]], 7, 5, 11);
+    t.ridge(
+      [
+        [x + s * 8, crown + 8],
+        [x + s * 42, crown + 14],
+        [x + s * 52, crown + 54],
+      ],
+      7,
+      5,
+      11,
+    );
     for (let i = 0; i < 6; i++) {
       const a = -1.35 + i * 0.44;
       const l = 205 - 10 * abs(i - 2.5);
@@ -413,7 +435,16 @@ function palm(t: Tile, x: number, foot: number) {
       }
     }
   }
-  t.ridge([[x, crown + 6], [x, crown - 90], [x, crown - 178]], 9, 3, 14);
+  t.ridge(
+    [
+      [x, crown + 6],
+      [x, crown - 90],
+      [x, crown - 178],
+    ],
+    9,
+    3,
+    14,
+  );
 }
 // An upright winged guardian in a long robe, seen from the front.
 function cherub(t: Tile, x: number, foot: number) {
@@ -471,7 +502,17 @@ function cherub(t: Tile, x: number, foot: number) {
     }
   }
   // Robe, sash, arms, head and headdress.
-  t.ridge([[x, head + 124], [x, head + 300], [x, foot - 26]], 52, 84, 15, 3);
+  t.ridge(
+    [
+      [x, head + 124],
+      [x, head + 300],
+      [x, foot - 26],
+    ],
+    52,
+    84,
+    15,
+    3,
+  );
   for (let i = -5; i <= 5; i++)
     t.ridge(
       [
@@ -500,7 +541,16 @@ function cherub(t: Tile, x: number, foot: number) {
     );
     t.oval([x + s * 25, foot - 6], 22, 10, 18);
   }
-  t.ridge([[x, head + 60], [x, head + 116]], 20, 28, 14, 5);
+  t.ridge(
+    [
+      [x, head + 60],
+      [x, head + 116],
+    ],
+    20,
+    28,
+    14,
+    5,
+  );
   t.oval([x, head + 38], 47, 62, 17);
   for (const s of [-1, 1])
     t.ridge(
@@ -517,9 +567,25 @@ function cherub(t: Tile, x: number, foot: number) {
   t.oval([x, head + 36], 30, 43, 25);
   for (const s of [-1, 1]) {
     t.oval([x + s * 12, head + 29], 7, 4, 29);
-    t.ridge([[x + s * 4, head + 20], [x + s * 20, head + 20]], 2.6, 2.2, 28);
+    t.ridge(
+      [
+        [x + s * 4, head + 20],
+        [x + s * 20, head + 20],
+      ],
+      2.6,
+      2.2,
+      28,
+    );
   }
-  t.ridge([[x, head + 24], [x, head + 47]], 4, 6, 30);
+  t.ridge(
+    [
+      [x, head + 24],
+      [x, head + 47],
+    ],
+    4,
+    6,
+    30,
+  );
   t.oval([x, head + 60], 10, 3.4, 28);
   t.bar(x - 44, head - 14, x + 44, head + 4, 25);
   for (let i = -3; i <= 3; i++)
@@ -558,7 +624,8 @@ function planks(kind: "gold" | "cedar") {
     if (kind === "gold") {
       t.h[i] = 4 * joint + 1.2 * noise(x, y, 17) + 0.5 * fiber;
       for (let j = 0; j < 3; j++)
-        t.rgb[3 * i + j] *= (0.9 + 0.12 * tone[b * 2 + half]) * (0.55 + 0.45 * joint);
+        t.rgb[3 * i + j] *=
+          (0.9 + 0.12 * tone[b * 2 + half]) * (0.55 + 0.45 * joint);
     } else {
       t.h[i] = 6 * joint + 1.4 * rings + fiber;
       c.copy(heart).lerp(sap, 0.55 * rings + 0.35 * tone[b * 2 + half]);
@@ -573,11 +640,7 @@ function planks(kind: "gold" | "cedar") {
   );
 }
 
-function plain(
-  kind: "gold" | "bronze" | "plaster",
-  color: number,
-  look: Look,
-) {
+function plain(kind: "gold" | "bronze" | "plaster", color: number, look: Look) {
   const n = 512;
   const t = new Tile(n);
   const noise = grain(n, kind.length * 13);

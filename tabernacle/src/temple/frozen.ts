@@ -10,21 +10,28 @@ export type Cast = {
   part: Uint8Array;
   index: number[];
 };
-export const parts = { skin: 0, robe: 1, head: 2, metal: 3, sash: 4, eye: 5 } as const;
+export const parts = {
+  skin: 0,
+  robe: 1,
+  head: 2,
+  metal: 3,
+  sash: 4,
+  eye: 5,
+} as const;
 
 const skip = /^face-(eye|lid)$/;
 const kind = (mesh: T.Mesh) =>
   mesh.name === "face-eye"
     ? parts.eye
     : /^(turban|cap|headcloth)$/.test(mesh.name)
-    ? parts.head
-    : /^(face|hands|legs)/.test(mesh.name)
-      ? parts.skin
-      : mesh.name === "sash"
-        ? parts.sash
-        : mesh.name === "metal"
-          ? parts.metal
-          : parts.robe;
+      ? parts.head
+      : /^(face|hands|legs)/.test(mesh.name)
+        ? parts.skin
+        : mesh.name === "sash"
+          ? parts.sash
+          : mesh.name === "metal"
+            ? parts.metal
+            : parts.robe;
 
 export function meshes(root: T.Object3D, eyes = false) {
   const list: T.Mesh[] = [];
@@ -32,7 +39,8 @@ export function meshes(root: T.Object3D, eyes = false) {
     if (
       (o as T.Mesh).isMesh &&
       (!skip.test(o.name) || (eyes && o.name === "face-eye"))
-    ) list.push(o as T.Mesh);
+    )
+      list.push(o as T.Mesh);
   });
   return list;
 }
@@ -40,7 +48,10 @@ export function meshes(root: T.Object3D, eyes = false) {
 export function places(list: T.Mesh[], root: T.Object3D) {
   root.updateMatrixWorld(true);
   const back = new T.Matrix4().copy(root.matrixWorld).invert();
-  const total = list.reduce((s, m) => s + m.geometry.attributes.position.count, 0);
+  const total = list.reduce(
+    (s, m) => s + m.geometry.attributes.position.count,
+    0,
+  );
   const out = new Float32Array(total * 3);
   const p = new T.Vector3();
   let k = 0;
@@ -71,8 +82,10 @@ export function cast(list: T.Mesh[], root: T.Object3D): Cast {
     for (let i = 0; i < count; i++) {
       const c = mat.color;
       color[3 * (k + i)] = c.r * (tint && mat.vertexColors ? tint.getX(i) : 1);
-      color[3 * (k + i) + 1] = c.g * (tint && mat.vertexColors ? tint.getY(i) : 1);
-      color[3 * (k + i) + 2] = c.b * (tint && mat.vertexColors ? tint.getZ(i) : 1);
+      color[3 * (k + i) + 1] =
+        c.g * (tint && mat.vertexColors ? tint.getY(i) : 1);
+      color[3 * (k + i) + 2] =
+        c.b * (tint && mat.vertexColors ? tint.getZ(i) : 1);
       part[k + i] = kind(mesh);
     }
     const order = g.index;
@@ -102,7 +115,16 @@ export function thin(
       z = p[3 * i + 2];
     if (!keep(x, y, z, part[i])) continue;
     const s = cell(x, y, z, part[i]);
-    const key = [part[i], s, Math.floor(x / s + 0.5), Math.floor(y / s), Math.floor(z / s + 0.5), ...others.map(o => [0, 1, 2].map(j => Math.floor(o[3 * i + j] / (2.6 * s))).join())].join();
+    const key = [
+      part[i],
+      s,
+      Math.floor(x / s + 0.5),
+      Math.floor(y / s),
+      Math.floor(z / s + 0.5),
+      ...others.map(o =>
+        [0, 1, 2].map(j => Math.floor(o[3 * i + j] / (5 * s))).join(),
+      ),
+    ].join();
     let g = groups.get(key);
     if (g === undefined) groups.set(key, (g = groups.size));
     group[i] = g;
@@ -117,7 +139,8 @@ export function thin(
       count[g]++;
       for (let j = 0; j < 3; j++) out[3 * g + j] += values[3 * i + j];
     }
-    for (let g = 0; g < n; g++) for (let j = 0; j < 3; j++) out[3 * g + j] /= count[g];
+    for (let g = 0; g < n; g++)
+      for (let j = 0; j < 3; j++) out[3 * g + j] /= count[g];
     return out;
   };
   const kinds = new Uint8Array(n);

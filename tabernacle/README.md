@@ -2,6 +2,8 @@
 
 Explore the courtyard and both rooms of Moses' Tabernacle in the browser. The static build includes the sanctuary, terrain and textures. The browser adds the furnishings, camp and people. All text and fonts ship with the build.
 
+The same build also makes the page of [Solomon's Temple](http://127.0.0.1:4173/en/solomons-temple/). See [its notes](../docs/temple/README.md).
+
 ## Run locally
 
 Use Node.js 22 or 24 and npm. From this directory, install and start the static preview.

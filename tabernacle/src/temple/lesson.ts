@@ -23,11 +23,7 @@ const moment = (
 export const dedication: Lesson<Moment> = {
   id: "inauguration",
   group: "special",
-  title: t(
-    "The inauguration",
-    "A inauguração",
-    "La inauguración",
-  ),
+  title: t("The inauguration", "A inauguração", "La inauguración"),
   note: t(
     "The events and their order come from 1 Kings 8 and 2 Chronicles 5–7. Only 2 Chronicles tells of the trumpeters, the bronze platform and the fire from heaven. Clothes, faces, gestures, places in the court, the size of the crowds and the look of the cloud and the fire are our reconstruction.",
     "Os acontecimentos e a ordem vêm de 1 Reis 8 e 2 Crônicas 5–7. Só 2 Crônicas fala dos trombeteiros, da plataforma de bronze e do fogo do céu. Roupas, rostos, gestos, lugares no pátio, tamanho das multidões e o aspecto da nuvem e do fogo são reconstrução nossa.",

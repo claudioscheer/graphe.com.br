@@ -43,11 +43,7 @@ export const ui = {
     "Informação histórica, não está na Bíblia",
     "Información histórica, no está en la Biblia",
   ),
-  choice: t(
-    "How we imagined it",
-    "Como nós imaginamos",
-    "Cómo lo imaginamos",
-  ),
+  choice: t("How we imagined it", "Como nós imaginamos", "Cómo lo imaginamos"),
   about: t("What we know", "O que sabemos", "Lo que sabemos"),
   aboutNotice: t(
     "The measures come from the Bible. The rest is how we think it looked.",
@@ -57,7 +53,11 @@ export const ui = {
   dedication: t("Inauguration", "Inauguração", "Inauguración"),
   study: t("Structure", "Estrutura", "Estructura"),
   plan: t("Floor plan", "Planta baixa", "Planta"),
-  longitudinal: t("Lengthwise section", "Corte longitudinal", "Corte longitudinal"),
+  longitudinal: t(
+    "Lengthwise section",
+    "Corte longitudinal",
+    "Corte longitudinal",
+  ),
   transverse: t("Cross section", "Corte transversal", "Corte transversal"),
   studyLight: t("Study lighting", "Luz de estudo", "Luz de estudio"),
   planNote: t(
@@ -102,16 +102,32 @@ export const ui = {
   controls: t("How to move", "Como navegar", "Cómo moverte"),
   lookAround: t("Look around", "Olhar ao redor", "Mirar alrededor"),
   closer: t("Move closer", "Aproximar", "Acercarse"),
-  slide: t("Slide across the court", "Deslizar pelo pátio", "Deslizarse por el atrio"),
-  learn: t("Learn about something", "Saber mais sobre algo", "Saber más sobre algo"),
+  slide: t(
+    "Slide across the court",
+    "Deslizar pelo pátio",
+    "Deslizarse por el atrio",
+  ),
+  learn: t(
+    "Learn about something",
+    "Saber mais sobre algo",
+    "Saber más sobre algo",
+  ),
   goThere: t("Go to a spot", "Ir a um ponto", "Ir a un punto"),
   drag: t("Drag", "Arraste", "Arrastra"),
   scroll: t("Scroll", "Role", "Desplaza"),
-  dragRight: t("Right-button drag", "Arraste com o botão direito", "Arrastra con el botón derecho"),
+  dragRight: t(
+    "Right-button drag",
+    "Arraste com o botão direito",
+    "Arrastra con el botón derecho",
+  ),
   click: t("Click", "Clique", "Clic"),
   double: t("Double-click", "Clique duplo", "Doble clic"),
   pinch: t("Pinch", "Pinça", "Pellizca"),
-  dragTwo: t("Two-finger drag", "Arraste com dois dedos", "Arrastra con dos dedos"),
+  dragTwo: t(
+    "Two-finger drag",
+    "Arraste com dois dedos",
+    "Arrastra con dos dedos",
+  ),
   tap: t("Tap", "Toque", "Toca"),
   doubleTap: t("Double-tap", "Toque duplo", "Doble toque"),
   touchpad: t(
@@ -133,8 +149,16 @@ export const ui = {
   night: t("Night", "Noite", "Noche"),
   language: t("Language", "Idioma", "Idioma"),
   full: t("Full screen", "Tela cheia", "Pantalla completa"),
-  loading: t("Building the temple…", "Construindo o templo…", "Construyendo el templo…"),
-  figures: t("Gathering the people…", "Reunindo o povo…", "Reuniendo al pueblo…"),
+  loading: t(
+    "Building the temple…",
+    "Construindo o templo…",
+    "Construyendo el templo…",
+  ),
+  figures: t(
+    "Gathering the people…",
+    "Reunindo o povo…",
+    "Reuniendo al pueblo…",
+  ),
   gpu: t(
     "This browser can’t show the temple",
     "Este navegador não consegue mostrar o templo",
@@ -160,6 +184,11 @@ export const ui = {
     "Recarregue a página para tentar de novo.",
     "Recarga la página para intentarlo de nuevo.",
   ),
+  unknown: t(
+    "That item isn’t in this model",
+    "Esse item não está neste modelo",
+    "Ese elemento no está en este modelo",
+  ),
   retry: t("Reload", "Recarregar", "Recargar"),
   cubits: t("cubits", "côvados", "codos"),
   scale: t(
@@ -172,7 +201,11 @@ export const ui = {
     "N NE L SE S SO O NO",
     "N NE E SE S SO O NO",
   ),
-  tabernacle: t("See the Tabernacle", "Ver o Tabernáculo", "Ver el Tabernáculo"),
+  tabernacle: t(
+    "See the Tabernacle",
+    "Ver o Tabernáculo",
+    "Ver el Tabernáculo",
+  ),
 };
 export type Label = keyof typeof ui;
 
@@ -565,7 +598,11 @@ export const ids = Object.keys(catalog) as Id[];
 // The background a visitor needs in order to judge the reconstruction.
 export const background: { title: Copy; text: Copy }[] = [
   {
-    title: t("What the Bible gives", "O que a Bíblia informa", "Lo que da la Biblia"),
+    title: t(
+      "What the Bible gives",
+      "O que a Bíblia informa",
+      "Lo que da la Biblia",
+    ),
     text: t(
       "1 Kings 5–8 and 2 Chronicles 2–7 give the inner measures, the materials, the main furnishings and the story of the inauguration. They do not give wall thickness, the size of the courts, or what most of it looked like.",
       "1 Reis 5–8 e 2 Crônicas 2–7 trazem as medidas internas, os materiais, os principais móveis e a história da inauguração. Não informam a espessura das paredes, o tamanho dos pátios nem a aparência da maior parte.",

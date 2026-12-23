@@ -23,9 +23,13 @@ function column(p: Surfaces, at: Point) {
   const m = new Build();
   const [x, y0, z] = at;
   const r = pillar.radius;
-  const put = (mat: T.MeshStandardMaterial, g: T.BufferGeometry) => m.shape(mat, g, at);
-  const lathe = (mat: T.MeshStandardMaterial, profile: [number, number][], n = 72) =>
-    m.turned(mat, profile, at, n);
+  const put = (mat: T.MeshStandardMaterial, g: T.BufferGeometry) =>
+    m.shape(mat, g, at);
+  const lathe = (
+    mat: T.MeshStandardMaterial,
+    profile: [number, number][],
+    n = 72,
+  ) => m.turned(mat, profile, at, n);
   lathe(p.bronze, [
     [0, 0],
     [r + 0.75, 0],
@@ -42,14 +46,19 @@ function column(p: Surfaces, at: Point) {
     [r - 0.05, 18],
     [0, 18],
   ]);
-  for (const y of [1.2, 6.2, 11.6, 16.9]) m.ring(p.brass, r + 0.01, 0.075, [x, y0 + y, z]);
+  for (const y of [1.2, 6.2, 11.6, 16.9])
+    m.ring(p.brass, r + 0.01, 0.075, [x, y0 + y, z]);
   // The swelling bowl of the capital.
-  const bulge = (u: number) => r - 0.15 + 0.92 * sin(PI * Math.min(1, 0.08 + u * 0.84)) ** 0.8;
+  const bulge = (u: number) =>
+    r - 0.15 + 0.92 * sin(PI * Math.min(1, 0.08 + u * 0.84)) ** 0.8;
   const low = 18,
     tall = 3.1;
   lathe(
     p.bronze,
-    Array.from({ length: 22 }, (_, i) => [bulge(i / 21), low + (tall * i) / 21] as [number, number]),
+    Array.from(
+      { length: 22 },
+      (_, i) => [bulge(i / 21), low + (tall * i) / 21] as [number, number],
+    ),
   );
   // Checker work: a net of crossing cords over the bowl.
   for (let i = 0; i < 28; i++)
@@ -60,7 +69,10 @@ function column(p: Surfaces, at: Point) {
         const q = bulge(u) + 0.03;
         return new V(q * cos(a), low + tall * u, q * sin(a));
       });
-      put(p.brass, new T.TubeGeometry(new T.CatmullRomCurve3(points), 12, 0.036, 5));
+      put(
+        p.brass,
+        new T.TubeGeometry(new T.CatmullRomCurve3(points), 12, 0.036, 5),
+      );
     }
   // Seven wreaths of chain on each capital.
   for (let i = 0; i < 7; i++) {
@@ -183,17 +195,27 @@ function basinSea(p: Surfaces) {
     m.shape(p.brass, new T.TubeGeometry(rib, 6, 0.035, 5), at);
   }
   // A drum joins the bowl to the backs of the oxen.
-  m.turned(p.bronze, [
-    [2.9, -0.55],
-    [3.1, -0.5],
-    [3.05, -0.2],
-    [2.6, 0.12],
-    [2.5, 0.3],
-  ], at, 96);
-  m.turned(p.dark, [
-    [0, -0.5],
-    [2.9, -0.5],
-  ], at, 48);
+  m.turned(
+    p.bronze,
+    [
+      [2.9, -0.55],
+      [3.1, -0.5],
+      [3.05, -0.2],
+      [2.6, 0.12],
+      [2.5, 0.3],
+    ],
+    at,
+    96,
+  );
+  m.turned(
+    p.dark,
+    [
+      [0, -0.5],
+      [2.9, -0.5],
+    ],
+    at,
+    48,
+  );
   return m.done();
 }
 
@@ -207,21 +229,43 @@ function stand(p: Surfaces) {
   const w = 2;
   for (const a of sides)
     for (const b of sides) {
-      m.block(p.bronze, [a * (w - 0.13) - 0.13, a * (w - 0.13) + 0.13], [0.72, 4.15], [b * (w - 0.13) - 0.13, b * (w - 0.13) + 0.13]);
-      m.shape(p.brass, new T.SphereGeometry(0.2, 14, 10), [a * (w - 0.13), 4.28, b * (w - 0.13)]);
+      m.block(
+        p.bronze,
+        [a * (w - 0.13) - 0.13, a * (w - 0.13) + 0.13],
+        [0.72, 4.15],
+        [b * (w - 0.13) - 0.13, b * (w - 0.13) + 0.13],
+      );
+      m.shape(p.brass, new T.SphereGeometry(0.2, 14, 10), [
+        a * (w - 0.13),
+        4.28,
+        b * (w - 0.13),
+      ]);
     }
   for (let face = 0; face < 4; face++) {
     const q = (x: number, y: number, z: number): Point =>
-      face === 0 ? [x, y, z] : face === 1 ? [z, y, -x] : face === 2 ? [-x, y, -z] : [-z, y, x];
-    const box = (mat: T.MeshStandardMaterial, x: [number, number], y: [number, number], z: [number, number]) => {
+      face === 0
+        ? [x, y, z]
+        : face === 1
+          ? [z, y, -x]
+          : face === 2
+            ? [-x, y, -z]
+            : [-z, y, x];
+    const box = (
+      mat: T.MeshStandardMaterial,
+      x: [number, number],
+      y: [number, number],
+      z: [number, number],
+    ) => {
       const a = q(x[0], y[0], z[0]),
         b = q(x[1], y[1], z[1]);
       m.block(mat, [a[0], b[0]], [a[1], b[1]], [a[2], b[2]]);
     };
-    for (const y of [1.2, 2.5, 3.9]) box(p.brass, [-w, w], [y - 0.1, y + 0.1], [w - 0.24, w + 0.02]);
+    for (const y of [1.2, 2.5, 3.9])
+      box(p.brass, [-w, w], [y - 0.1, y + 0.1], [w - 0.24, w + 0.02]);
     box(p.bronze, [-w + 0.2, w - 0.2], [1.3, 2.4], [w - 0.16, w - 0.08]);
     box(p.bronze, [-w + 0.2, w - 0.2], [2.6, 3.8], [w - 0.16, w - 0.08]);
-    for (const x of [-0.62, 0.62]) box(p.brass, [x - 0.06, x + 0.06], [1.2, 3.9], [w - 0.2, w]);
+    for (const x of [-0.62, 0.62])
+      box(p.brass, [x - 0.06, x + 0.06], [1.2, 3.9], [w - 0.2, w]);
     const kinds = ["lion", "cherub", "ox"] as const;
     for (const [i, x] of [-1.24, 0, 1.24].entries())
       for (const [j, y] of [1.42, 2.76].entries()) {
@@ -240,39 +284,62 @@ function stand(p: Surfaces) {
   }
   // Four wheels "like chariot wheels", with axles, rims, spokes and hubs.
   for (const a of sides) {
-    m.rod(p.bronze, [a * 1.32, 0.75, -w - 0.3], [a * 1.32, 0.75, w + 0.3], 0.085, 0.085, 12);
+    m.rod(
+      p.bronze,
+      [a * 1.32, 0.75, -w - 0.3],
+      [a * 1.32, 0.75, w + 0.3],
+      0.085,
+      0.085,
+      12,
+    );
     for (const b of sides) {
       const at: Point = [a * 1.32, 0.75, b * (w + 0.16)];
       m.shape(p.bronze, new T.TorusGeometry(0.66, 0.09, 8, 28), at);
-      m.shape(p.brass, new T.CylinderGeometry(0.17, 0.17, 0.3, 20).rotateX(PI / 2), at);
+      m.shape(
+        p.brass,
+        new T.CylinderGeometry(0.17, 0.17, 0.3, 20).rotateX(PI / 2),
+        at,
+      );
       for (let i = 0; i < 6; i++)
         m.shape(
           p.bronze,
-          new T.CylinderGeometry(0.045, 0.065, 0.6, 8).translate(0, 0.36, 0).rotateZ((i * PI) / 3),
+          new T.CylinderGeometry(0.045, 0.065, 0.6, 8)
+            .translate(0, 0.36, 0)
+            .rotateZ((i * PI) / 3),
           at,
         );
     }
   }
   m.block(p.bronze, [-w, w], [3.98, 4.14], [-w, w]);
   // The round band above, and the basin of four cubits.
-  m.turned(p.bronze, [
-    [1.45, 4.1],
-    [1.3, 4.3],
-    [1.25, 4.62],
-    [1.4, 4.72],
-  ], [0, 0, 0], 56);
-  m.turned(p.bronze, [
-    [0, 4.62],
-    [0.9, 4.64],
-    [1.6, 4.98],
-    [1.92, 5.55],
-    [2, 5.98],
-    [2.06, 6.06],
-    [1.96, 6.08],
-    [1.84, 5.6],
-    [1.5, 5.12],
-    [0, 4.8],
-  ], [0, 0, 0], 72);
+  m.turned(
+    p.bronze,
+    [
+      [1.45, 4.1],
+      [1.3, 4.3],
+      [1.25, 4.62],
+      [1.4, 4.72],
+    ],
+    [0, 0, 0],
+    56,
+  );
+  m.turned(
+    p.bronze,
+    [
+      [0, 4.62],
+      [0.9, 4.64],
+      [1.6, 4.98],
+      [1.92, 5.55],
+      [2, 5.98],
+      [2.06, 6.06],
+      [1.96, 6.08],
+      [1.84, 5.6],
+      [1.5, 5.12],
+      [0, 4.8],
+    ],
+    [0, 0, 0],
+    72,
+  );
   m.ring(p.brass, 1.95, 0.05, [0, 5.72, 0], 72);
   for (const [x, , z] of around(28, 1.98, 0))
     m.shape(p.brass, new T.SphereGeometry(0.06, 8, 6), [x, 5.86, z]);
@@ -281,10 +348,23 @@ function stand(p: Surfaces) {
 // Small animals in relief, modelled with a few rounded forms.
 function emblem(kind: "lion" | "ox" | "cherub") {
   const parts: T.BufferGeometry[] = [];
-  const oval = (x: number, y: number, w: number, h: number, turn = 0, d = 0.07) =>
-    parts.push(new T.SphereGeometry(1, 9, 6).scale(w, h, d).rotateZ(turn).translate(x, y, 0));
+  const oval = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    turn = 0,
+    d = 0.07,
+  ) =>
+    parts.push(
+      new T.SphereGeometry(1, 9, 6)
+        .scale(w, h, d)
+        .rotateZ(turn)
+        .translate(x, y, 0),
+    );
   oval(0, 0.5, 0.3, 0.14);
-  for (const x of [-0.24, -0.15, 0.16, 0.25]) oval(x, 0.24, 0.042, 0.2, x * 0.3, 0.05);
+  for (const x of [-0.24, -0.15, 0.16, 0.25])
+    oval(x, 0.24, 0.042, 0.2, x * 0.3, 0.05);
   if (kind === "lion") {
     oval(0.28, 0.6, 0.17, 0.2, 0, 0.085);
     oval(0.36, 0.64, 0.12, 0.1, 0, 0.11);
@@ -297,7 +377,15 @@ function emblem(kind: "lion" | "ox" | "cherub") {
   } else {
     oval(0.27, 0.66, 0.08, 0.17, -0.1, 0.08);
     oval(0.29, 0.84, 0.085, 0.1, 0, 0.1);
-    for (let i = 0; i < 5; i++) oval(-0.02 - i * 0.055, 0.74 - i * 0.02, 0.035, 0.24 - i * 0.02, 0.75 + i * 0.12, 0.06);
+    for (let i = 0; i < 5; i++)
+      oval(
+        -0.02 - i * 0.055,
+        0.74 - i * 0.02,
+        0.035,
+        0.24 - i * 0.02,
+        0.75 + i * 0.12,
+        0.06,
+      );
   }
   return merge(parts);
 }
@@ -339,9 +427,20 @@ function greatAltar(p: Surfaces) {
     for (let face = 0; face < 4; face++) {
       const at = (a: number, y: number, d: number): Point => {
         const o = h + d;
-        return face === 0 ? [x + o, y, a] : face === 1 ? [x - o, y, a] : face === 2 ? [x + a, y, o] : [x + a, y, -o];
+        return face === 0
+          ? [x + o, y, a]
+          : face === 1
+            ? [x - o, y, a]
+            : face === 2
+              ? [x + a, y, o]
+              : [x + a, y, -o];
       };
-      const box = (mat: T.MeshStandardMaterial, a: [number, number], y: [number, number], d: [number, number]) => {
+      const box = (
+        mat: T.MeshStandardMaterial,
+        a: [number, number],
+        y: [number, number],
+        d: [number, number],
+      ) => {
         const q = at(a[0], y[0], d[0]),
           r = at(a[1], y[1], d[1]);
         m.block(mat, [q[0], r[0]], [q[1], r[1]], [q[2], r[2]]);
@@ -355,7 +454,11 @@ function greatAltar(p: Surfaces) {
       for (let i = 0; i <= n; i++) {
         const a = -h + (2 * h * i) / n;
         const out: Point =
-          face === 0 ? [1, 0, 0] : face === 1 ? [-1, 0, 0] : [0, 0, face === 2 ? 1 : -1];
+          face === 0
+            ? [1, 0, 0]
+            : face === 1
+              ? [-1, 0, 0]
+              : [0, 0, face === 2 ? 1 : -1];
         if (i < n)
           m.panel(
             p.plate,
@@ -377,14 +480,34 @@ function greatAltar(p: Surfaces) {
   // A raised curb contains the wood and leaves a walk for the priests.
   const pit = 5.6;
   for (const s of sides) {
-    m.block(p.dark, [x - pit, x + pit], [top, top + 0.7], [s * (pit - 0.5), s * pit]);
-    m.block(p.dark, [x + s * (pit - 0.5), x + s * pit], [top, top + 0.7], [-pit, pit]);
+    m.block(
+      p.dark,
+      [x - pit, x + pit],
+      [top, top + 0.7],
+      [s * (pit - 0.5), s * pit],
+    );
+    m.block(
+      p.dark,
+      [x + s * (pit - 0.5), x + s * pit],
+      [top, top + 0.7],
+      [-pit, pit],
+    );
   }
-  m.block(p.black, [x - pit + 0.4, x + pit - 0.4], [top, top + 0.32], [-pit + 0.4, pit - 0.4]);
+  m.block(
+    p.black,
+    [x - pit + 0.4, x + pit - 0.4],
+    [top, top + 0.32],
+    [-pit + 0.4, pit - 0.4],
+  );
   for (const a of sides)
     for (const b of sides) {
       const c = half - 1.7;
-      m.block(p.bronze, [x + a * c - 0.72, x + a * c + 0.72], [top, top + 0.5], [b * c - 0.72, b * c + 0.72]);
+      m.block(
+        p.bronze,
+        [x + a * c - 0.72, x + a * c + 0.72],
+        [top, top + 0.5],
+        [b * c - 0.72, b * c + 0.72],
+      );
       m.shape(
         p.bronze,
         horn(
@@ -407,8 +530,24 @@ function greatAltar(p: Surfaces) {
       const l = 4.4 + 0.4 * sin(i * 3 + layer * 2);
       const y = top + 0.52 + layer * 0.42;
       const r = 0.23 + 0.03 * cos(i * 2.7);
-      if (layer % 2) m.rod(p.olive, [x - l, y, a], [x + l, y, a + 0.2 * sin(i)], r, r * 0.9, 9);
-      else m.rod(p.olive, [x + a, y, -l], [x + a + 0.2 * sin(i), y, l], r, r * 0.9, 9);
+      if (layer % 2)
+        m.rod(
+          p.olive,
+          [x - l, y, a],
+          [x + l, y, a + 0.2 * sin(i)],
+          r,
+          r * 0.9,
+          9,
+        );
+      else
+        m.rod(
+          p.olive,
+          [x + a, y, -l],
+          [x + a + 0.2 * sin(i), y, l],
+          r,
+          r * 0.9,
+          9,
+        );
     }
   const group = m.done();
   const way = new Build();
@@ -422,14 +561,21 @@ function greatAltar(p: Surfaces) {
   );
   way.shape(
     p.stone,
-    new T.ExtrudeGeometry(face, { depth: 2 * ramp.half, bevelEnabled: false }).rotateY(-PI / 2),
+    new T.ExtrudeGeometry(face, {
+      depth: 2 * ramp.half,
+      bevelEnabled: false,
+    }).rotateY(-PI / 2),
     [x + ramp.half, 0, 0],
   );
   const slope = Math.atan2(top, ramp.from - ramp.to);
   const length = Math.hypot(top, ramp.from - ramp.to);
   for (const s of sides) {
     const curb = new T.BoxGeometry(0.5, 0.6, length).rotateX(slope);
-    way.shape(p.stone, curb, [x + s * (ramp.half - 0.05), top / 2 + 0.16, (ramp.from + ramp.to) / 2]);
+    way.shape(p.stone, curb, [
+      x + s * (ramp.half - 0.05),
+      top / 2 + 0.16,
+      (ramp.from + ramp.to) / 2,
+    ]);
   }
   group.add(way.done());
   return group;
@@ -442,14 +588,33 @@ function scaffold(p: Surfaces) {
     { x, height: h } = stage;
   m.block(p.bronze, [x - w, x + w], [0.35, h - 0.3], [-w, w]);
   m.block(p.brass, [x - w - 0.2, x + w + 0.2], [0, 0.4], [-w - 0.2, w + 0.2]);
-  m.block(p.brass, [x - w - 0.14, x + w + 0.14], [h - 0.34, h], [-w - 0.14, w + 0.14]);
+  m.block(
+    p.brass,
+    [x - w - 0.14, x + w + 0.14],
+    [h - 0.34, h],
+    [-w - 0.14, w + 0.14],
+  );
   for (let i = -2; i <= 2; i++)
     for (const s of sides) {
-      m.shape(p.brass, bloom(0.36).rotateX(-s * PI / 2), [x + i * 0.95, h / 2, s * w]);
-      if (s > 0) m.shape(p.brass, bloom(0.36).rotateZ(PI / 2), [x + s * w, h / 2, i * 0.95]);
+      m.shape(p.brass, bloom(0.36).rotateX((-s * PI) / 2), [
+        x + i * 0.95,
+        h / 2,
+        s * w,
+      ]);
+      if (s > 0)
+        m.shape(p.brass, bloom(0.36).rotateZ(PI / 2), [
+          x + s * w,
+          h / 2,
+          i * 0.95,
+        ]);
     }
   for (let i = 0; i < 4; i++)
-    m.block(p.bronze, [x - w - 0.8 * (4 - i), x - w], [0, ((i + 1) * h) / 5], [-1.3, 1.3]);
+    m.block(
+      p.bronze,
+      [x - w - 0.8 * (4 - i), x - w],
+      [0, ((i + 1) * h) / 5],
+      [-1.3, 1.3],
+    );
   return m.done();
 }
 

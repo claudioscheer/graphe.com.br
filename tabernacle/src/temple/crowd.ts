@@ -16,7 +16,16 @@ import {
 import { openPack, type Attribute } from "../pack.js";
 import type { Clip } from "./casts.js";
 
-export type Kind = "man" | "youth" | "priest" | "trumpeter" | "harpist" | "cymbalist" | "ox" | "sheep" | "lamb";
+export type Kind =
+  | "man"
+  | "youth"
+  | "priest"
+  | "trumpeter"
+  | "harpist"
+  | "cymbalist"
+  | "ox"
+  | "sheep"
+  | "lamb";
 type Manifest = Record<
   Kind,
   {
@@ -27,47 +36,70 @@ type Manifest = Record<
     index: Attribute;
   }
 >;
-type Model = { geometry: T.BufferGeometry; frames: T.DataTexture; clips: Record<string, Clip> };
+type Model = {
+  geometry: T.BufferGeometry;
+  frames: T.DataTexture;
+  clips: Record<string, Clip>;
+};
 export type Models = Record<Kind, Model>;
 
 let pending: Promise<Models> | undefined;
 export function loadCrowd(url: string) {
   return (pending ??= (async () => {
-    const { header, attribute } = await openPack<Manifest>(url, T.BufferAttribute);
+    const { header, attribute } = await openPack<Manifest>(
+      url,
+      T.BufferAttribute,
+    );
     return Object.fromEntries(
-      Object.entries(header).map(([kind, { count, clips, place, shade, index }]) => {
-        const packed = attribute(place).array;
-        const total = packed.length / (count * 3);
-        const order = attribute(index);
-        const geometry = new T.BufferGeometry();
-        // Two rows per pose: the places and the normals of every vertex.
-        const data = new Float32Array(count * total * 2 * 4);
-        const at = new Float32Array(count * 3);
-        for (let f = 0; f < total; f++) {
-          for (let i = 0; i < count * 3; i++) at[i] = packed[f * count * 3 + i] / 8191 - 4;
-          const g = new T.BufferGeometry();
-          g.setAttribute("position", new T.BufferAttribute(at, 3));
-          g.setIndex(order);
-          g.computeVertexNormals();
-          const n = g.attributes.normal;
-          for (let i = 0; i < count; i++) {
-            data.set(at.subarray(i * 3, i * 3 + 3), (2 * f * count + i) * 4);
-            data.set([n.getX(i), n.getY(i), n.getZ(i)], ((2 * f + 1) * count + i) * 4);
+      Object.entries(header).map(
+        ([kind, { count, clips, place, shade, index }]) => {
+          const packed = attribute(place).array;
+          const total = packed.length / (count * 3);
+          const order = attribute(index);
+          const geometry = new T.BufferGeometry();
+          // Two rows per pose: the places and the normals of every vertex.
+          const data = new Float32Array(count * total * 2 * 4);
+          const at = new Float32Array(count * 3);
+          for (let f = 0; f < total; f++) {
+            for (let i = 0; i < count * 3; i++)
+              at[i] = packed[f * count * 3 + i] / 8191 - 4;
+            const g = new T.BufferGeometry();
+            g.setAttribute("position", new T.BufferAttribute(at, 3));
+            g.setIndex(order);
+            g.computeVertexNormals();
+            const n = g.attributes.normal;
+            for (let i = 0; i < count; i++) {
+              data.set(at.subarray(i * 3, i * 3 + 3), (2 * f * count + i) * 4);
+              data.set(
+                [n.getX(i), n.getY(i), n.getZ(i)],
+                ((2 * f + 1) * count + i) * 4,
+              );
+            }
+            if (!f) {
+              geometry.setAttribute(
+                "position",
+                new T.BufferAttribute(at.slice(), 3),
+              );
+              geometry.setAttribute("normal", n);
+            }
           }
-          if (!f) {
-            geometry.setAttribute("position", new T.BufferAttribute(at.slice(), 3));
-            geometry.setAttribute("normal", n);
-          }
-        }
-        const frames = new T.DataTexture(data, count, total * 2, T.RGBAFormat, T.FloatType);
-        frames.needsUpdate = true;
-        const s = attribute(shade).array;
-        const color = new Float32Array(count * 4);
-        for (let i = 0; i < color.length; i++) color[i] = i % 4 < 3 ? (s[i] / 255) ** 2 : s[i];
-        geometry.setAttribute("dye", new T.BufferAttribute(color, 4));
-        geometry.setIndex(order);
-        return [kind, { geometry, frames, clips }];
-      }),
+          const frames = new T.DataTexture(
+            data,
+            count,
+            total * 2,
+            T.RGBAFormat,
+            T.FloatType,
+          );
+          frames.needsUpdate = true;
+          const s = attribute(shade).array;
+          const color = new Float32Array(count * 4);
+          for (let i = 0; i < color.length; i++)
+            color[i] = i % 4 < 3 ? (s[i] / 255) ** 2 : s[i];
+          geometry.setAttribute("dye", new T.BufferAttribute(color, 4));
+          geometry.setIndex(order);
+          return [kind, { geometry, frames, clips }];
+        },
+      ),
     ) as Models;
   })().catch(error => {
     pending = undefined;
@@ -93,7 +125,10 @@ export class Crowd {
   private readonly pose: T.InstancedBufferAttribute;
   private readonly spot: T.InstancedBufferAttribute;
   private readonly clips: Record<string, Clip>;
-  constructor(model: Model, readonly members: Member[]) {
+  constructor(
+    model: Model,
+    readonly members: Member[],
+  ) {
     const n = members.length;
     this.clips = model.clips;
     const g = new T.InstancedBufferGeometry();
@@ -122,10 +157,8 @@ export class Crowd {
       pose = attribute<"vec4">("pose", "vec4"),
       dye = attribute<"vec4">("dye", "vec4");
     const read = (row: T.Node<"float">, k: number) =>
-      textureLoad(
-        model.frames,
-        ivec2(int(vertexIndex), int(row).mul(2).add(k)),
-      ).xyz;
+      textureLoad(model.frames, ivec2(int(vertexIndex), int(row).mul(2).add(k)))
+        .xyz;
     const blend = (k: number) => mix(read(pose.x, k), read(pose.y, k), pose.z);
     // Heading as a turn around Y, with the size of the person.
     const turn = (p: T.Node<"vec3">) => {
@@ -197,6 +230,7 @@ export class Crowd {
 }
 // Undyed wool, madder, indigo and walnut.
 export const robes = [
-  0xb99c74, 0x8a6244, 0x66727f, 0x99503d, 0xd8c8a4, 0x7b6f50, 0x4d5767, 0xb3965f, 0xe3d8bd,
+  0xb99c74, 0x8a6244, 0x66727f, 0x99503d, 0xd8c8a4, 0x7b6f50, 0x4d5767,
+  0xb3965f, 0xe3d8bd,
 ];
 export const scarves = [0xe6d6b4, 0xcfb98f, 0xf1e6cd, 0xb7a07a];

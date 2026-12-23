@@ -197,7 +197,9 @@ export function houseLight(
     const near = g.inside || g.open || !!g.traveller;
     const flutter =
       1 + 0.03 * Math.sin(time * 7.3) + 0.022 * Math.sin(time * 12.7 + 1);
-    stands.forEach((stand, i) => near && flicker(stand as T.Group, time + i * 1.7));
+    stands.forEach(
+      (stand, i) => near && flicker(stand as T.Group, time + i * 1.7),
+    );
     const shine = g.bright ? 1.5 : 1;
     lights.forEach((lamp, i) => {
       lamp.intensity =
@@ -214,11 +216,21 @@ export function houseLight(
     rays.material.opacity = 0.034 * g.day * (1 - 0.5 * g.glory);
     const pass = (x: number, before: number) =>
       g.traveller
-        ? 1 - T.MathUtils.smoothstep(Math.abs(g.traveller.x - x), before * 0.45, before)
+        ? 1 -
+          T.MathUtils.smoothstep(
+            Math.abs(g.traveller.x - x),
+            before * 0.45,
+            before,
+          )
         : 0;
     const wide = g.open ? 1 : pass(hall.west, 13);
     ajar = T.MathUtils.damp(ajar, wide, 5, dt || 1);
-    drawn = T.MathUtils.damp(drawn, g.open ? 1 : pass(hall.west - 1.5, 10), 5, dt || 1);
+    drawn = T.MathUtils.damp(
+      drawn,
+      g.open ? 1 : pass(hall.west - 1.5, 10),
+      5,
+      dt || 1,
+    );
     for (const leaf of leaves)
       leaf.rotation.y = -leaf.userData.leaf * 1.5 * ajar;
     for (const cloth of cloths)

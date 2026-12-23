@@ -11,7 +11,14 @@ import { Motion } from "../motion.js";
 import { Quality, type Preset } from "../quality.js";
 import type { Room } from "../rooms.js";
 import { softHighlights } from "../tone.js";
-import { Crowd, loadCrowd, robes, scarves, type Member, type Models } from "./crowd.js";
+import {
+  Crowd,
+  loadCrowd,
+  robes,
+  scarves,
+  type Member,
+  type Models,
+} from "./crowd.js";
 import { land, sunlight } from "./land.js";
 import { houseLight, skies } from "./light.js";
 import {
@@ -408,7 +415,14 @@ export class View {
   private model(id: Id) {
     const { objects, baked } = this;
     if (id === "house")
-      return [baked.house, baked["side-rooms"], baked.porch, baked.ceiling, baked.jachin, baked.boaz];
+      return [
+        baked.house,
+        baked["side-rooms"],
+        baked.porch,
+        baked.ceiling,
+        baked.jachin,
+        baked.boaz,
+      ];
     if (id === "pillars") return [baked.jachin];
     if (id === "stands") return [baked.stands.children[0]];
     if (id === "lampstands" || id === "tables")
@@ -426,7 +440,8 @@ export class View {
       wall.add(mesh.clone());
     });
     const bay = new T.Group();
-    const [low, high] = id === "carvings" ? [floor, floor + 11] : [floor + 18.5, floor + 30];
+    const [low, high] =
+      id === "carvings" ? [floor, floor + 11] : [floor + 18.5, floor + 30];
     const limits: [T.Vector3, number][] = [
       [new V(1, 0, 0), 27.5],
       [new V(-1, 0, 0), -12.5],
@@ -463,15 +478,16 @@ export class View {
     }
     study.position.set(0, 0, 0);
     study.updateMatrixWorld(true);
-    const box: T.Box3 =
-      study.userData.box ?? new T.Box3().setFromObject(study);
+    const box: T.Box3 = study.userData.box ?? new T.Box3().setFromObject(study);
     study.position.sub(box.getCenter(new V()));
     this.display.add(study);
     this.radius = box.getSize(new V()).length() / 2;
     this.distance = 0.86;
     this.pitch = 0.3;
     this.yaw = 0.62;
-    const facing: Partial<Record<Id, [yaw: number, pitch: number, distance: number]>> = {
+    const facing: Partial<
+      Record<Id, [yaw: number, pitch: number, distance: number]>
+    > = {
       pillars: [0.5, 0.04, 0.9],
       carvings: [Math.PI / 2, 0, 0.78],
       windows: [Math.PI / 2, -0.06, 0.8],
@@ -483,7 +499,11 @@ export class View {
       courts: [0.7, 0.75, 0.8],
       house: [0.62, 0.3, 0.8],
     };
-    const [yaw, pitch, distance] = facing[id] ?? [this.yaw, this.pitch, this.distance];
+    const [yaw, pitch, distance] = facing[id] ?? [
+      this.yaw,
+      this.pitch,
+      this.distance,
+    ];
     Object.assign(this, { yaw, pitch, distance });
   }
   look(dx: number, dy: number) {
@@ -608,7 +628,11 @@ export class View {
     sun.color.setRGB(0.36 + 0.64 * day, 0.5 + 0.41 * day, 1 - 0.27 * day);
     sun.intensity = 0.5 + 2.9 * day;
     sky.color.setRGB(0.29 + 0.55 * day, 0.46 + 0.45 * day, 1);
-    sky.groundColor.setRGB(0.19 + 0.68 * day, 0.18 + 0.44 * day, 0.26 + 0.1 * day);
+    sky.groundColor.setRGB(
+      0.19 + 0.68 * day,
+      0.18 + 0.44 * day,
+      0.26 + 0.1 * day,
+    );
     sky.intensity = dim(0.34 + 0.3 * day, this.bright ? 0.8 : 0.1);
     if (shade > 0.5) {
       sky.color.lerp(warm, shade);
@@ -630,8 +654,7 @@ export class View {
       bright: this.bright,
       day,
       glory: this.glory,
-      traveller:
-        this.explorer.flying && !this.run ? lens.position : undefined,
+      traveller: this.explorer.flying && !this.run ? lens.position : undefined,
       open,
     });
     // From the courts, the closed house hides what stands inside it.
@@ -653,7 +676,8 @@ export class View {
         0.1 + 0.38 * day,
       );
     }
-    for (const crowd of this.visitors) crowd.mesh.visible = !this.run && !inside;
+    for (const crowd of this.visitors)
+      crowd.mesh.visible = !this.run && !inside;
     const walking = !this.run && this.visitors.length && !inside;
     if (walking) this.visitors.forEach(c => stroll(c, this.elapsed));
     const shadowKey = [
@@ -696,9 +720,22 @@ export class View {
     orbit.far = orbit.position.length() + this.radius * 3;
     orbit.updateProjectionMatrix();
     orbit.lookAt(0, 0, 0);
-    const golden = ["carvings", "windows", "doors", "veil", "cherubim", "ark", "lampstands", "tables", "incense-altar"].includes(this.selected!);
+    const golden = [
+      "carvings",
+      "windows",
+      "doors",
+      "veil",
+      "cherubim",
+      "ark",
+      "lampstands",
+      "tables",
+      "incense-altar",
+    ].includes(this.selected!);
     this.studio.environment = golden ? this.airs.hall : this.airs.outdoors;
-    this.key.position.copy(orbit.position).normalize().add(new V(0.5, 0.9, 0.3));
+    this.key.position
+      .copy(orbit.position)
+      .normalize()
+      .add(new V(0.5, 0.9, 0.3));
     this.key.intensity = 1.2 + 1.2 * day;
     this.renderer.render(this.studio, orbit);
   }
@@ -706,7 +743,12 @@ export class View {
 const warm = new T.Color(1, 0.84, 0.62);
 
 // Paths of the priests at work around the court, and people at the gate.
-type Path = { from: [number, number]; to: [number, number]; pace: number; shift: number };
+type Path = {
+  from: [number, number];
+  to: [number, number];
+  pace: number;
+  shift: number;
+};
 const paths: Path[] = [
   { from: [30, -8], to: [46, -30], pace: 1.5, shift: 0 },
   { from: [6, 30], to: [28, 26], pace: 1.4, shift: 9 },
@@ -754,13 +796,26 @@ function populate(models: Models) {
     const n = 3 + (g % 3);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + g;
-      people.push(at(x + 1.6 * Math.cos(a), z + 1.6 * Math.sin(a), Math.PI / 2 - a, dress(g * 5 + i)));
+      people.push(
+        at(
+          x + 1.6 * Math.cos(a),
+          z + 1.6 * Math.sin(a),
+          Math.PI / 2 - a,
+          dress(g * 5 + i),
+        ),
+      );
     }
   });
   return [
     new Crowd(models.priest, priests),
-    new Crowd(models.man, people.filter((_, i) => i % 3)),
-    new Crowd(models.youth, people.filter((_, i) => i % 3 === 0)),
+    new Crowd(
+      models.man,
+      people.filter((_, i) => i % 3),
+    ),
+    new Crowd(
+      models.youth,
+      people.filter((_, i) => i % 3 === 0),
+    ),
   ];
 }
 function stroll(crowd: Crowd, time: number) {
@@ -777,7 +832,16 @@ function stroll(crowd: Crowd, time: number) {
     const u = Math.min(1, (back ? t - leg - rest : t) / leg);
     const k = back ? 1 - u : u;
     const heading = Math.atan2(-dx, -dz) + (back ? Math.PI : 0);
-    const turned = u < 1 ? heading : heading + Math.PI * T.MathUtils.smoothstep((back ? t - leg - rest : t) - leg, rest - 1.4, rest);
+    const turned =
+      u < 1
+        ? heading
+        : heading +
+          Math.PI *
+            T.MathUtils.smoothstep(
+              (back ? t - leg - rest : t) - leg,
+              rest - 1.4,
+              rest,
+            );
     const x = p.from[0] + dx * k,
       z = p.from[1] + dz * k;
     crowd.put(i, x, z, turned, ground(x, z));

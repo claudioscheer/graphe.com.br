@@ -29,7 +29,10 @@ function feather(
     curve.getPoint(u, at);
     curve.getTangent(u, along);
     side.set(1, 0, 0).cross(along).normalize();
-    const w = width * Math.min(1, 0.45 + 1.6 * u) * Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.8) / 0.2) ** 2));
+    const w =
+      width *
+      Math.min(1, 0.45 + 1.6 * u) *
+      Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.8) / 0.2) ** 2));
     at.addScaledVector(side, (a * w) / 2);
     at.x += lift + 0.09 * (1 - a * a) + (Math.abs(a) < 0.1 ? 0.03 : 0);
     p.setXYZ(i, at.x, at.y, at.z);
@@ -54,7 +57,8 @@ export function cherubim(
     const stand = (g: T.BufferGeometry) => {
       const copy = g.clone();
       for (const name of Object.keys(copy.attributes))
-        if (!["position", "normal", "color"].includes(name)) copy.deleteAttribute(name);
+        if (!["position", "normal", "color"].includes(name))
+          copy.deleteAttribute(name);
       // The figures look along -Z. Turn them toward the hall in the east.
       copy.rotateY(-PI / 2).scale(scale, scale, scale);
       m.shape(chased, copy, [x, floor + 0.35, z]);
@@ -96,16 +100,26 @@ export function cherubim(
           const root = arm.getPoint(Math.min(1, u));
           const length = drop * (5.6 - 2.5 * u ** 1.6);
           const tilt = 0.12 + 0.62 * u ** 2;
-          const tip = root.clone().add(new V(0, -length * cos(tilt), w * length * sin(tilt)));
-          tip.z = s * w > 0
-            ? Math.sign(w) * Math.min(Math.abs(tip.z), 9.96)
-            : s * Math.max(0.04, s * tip.z);
-          m.shape(gold, feather(root, tip, 0.1, width, 0.06 * row - 0.02 * (i % 2)));
+          const tip = root
+            .clone()
+            .add(new V(0, -length * cos(tilt), w * length * sin(tilt)));
+          tip.z =
+            s * w > 0
+              ? Math.sign(w) * Math.min(Math.abs(tip.z), 9.96)
+              : s * Math.max(0.04, s * tip.z);
+          m.shape(
+            gold,
+            feather(root, tip, 0.1, width, 0.06 * row - 0.02 * (i % 2)),
+          );
         }
       }
       for (let i = 0; i < 14; i++) {
         const at = arm.getPoint(0.04 + (0.94 * i) / 13);
-        const scaleShape = new T.SphereGeometry(1, 12, 8).scale(0.13, 0.26, 0.2);
+        const scaleShape = new T.SphereGeometry(1, 12, 8).scale(
+          0.13,
+          0.26,
+          0.2,
+        );
         m.shape(gold, scaleShape, [at.x + 0.17, at.y - 0.05, at.z]);
       }
     }
