@@ -133,7 +133,7 @@ export function sanctuaryFinishes() {
     const metal = kind === "plating";
     if (kind === "cherubim") embroidery(c);
     else {
-      c.fillStyle = metal ? "#ebb04e" : "#423129";
+      c.fillStyle = metal ? "#e9ad4d" : "#423129";
       c.fillRect(0, 0, n, n);
     }
     const image = c.getImageData(0, 0, n, n);
@@ -143,11 +143,19 @@ export function sanctuaryFinishes() {
           Math.sin(x * 0.23 + Math.sin(y * 0.019) * 0.9) +
           Math.sin(x * 0.7 + y * 0.012) +
           Math.cos(x * 1.51);
+        // Beaten gold: overlapping hammer marks that repeat without a seam.
+        const u = (x * Math.PI) / 256,
+          v = (y * Math.PI) / 256;
+        const beaten =
+          Math.sin(u * 23 + 2.1 * Math.sin(v * 9)) *
+            Math.cos(v * 21 + 1.9 * Math.cos(u * 11)) +
+          0.7 *
+            Math.sin(u * 41 + 1.7 * Math.cos(v * 17)) *
+            Math.sin(v * 37 + 1.4 * Math.sin(u * 19));
+        const worn =
+          Math.sin(u * 3 + Math.sin(v * 2)) * Math.cos(v * 2 + Math.sin(u));
         const light = metal
-          ? stripe * 3.2 +
-            19 * Math.cos(x * 0.025) +
-            7 * Math.sin(y * 0.067 + x * 0.013) +
-            (random() - 0.5) * 20
+          ? 9 * beaten + 7 * worn + (random() - 0.5) * 9
           : ((x + y) % 2 ? 13 : -14) + (random() - 0.5) * 30;
         const index = 4 * (x + n * y);
         for (let k = 0; k < 3; k++) image.data[index + k] += light;
@@ -160,11 +168,11 @@ export function sanctuaryFinishes() {
     map.colorSpace = T.SRGBColorSpace;
     return new T.MeshStandardMaterial({
       map,
-      roughness: metal ? 0.46 : 0.86,
-      metalness: metal ? 0.58 : 0,
+      roughness: metal ? 0.42 : 0.86,
+      metalness: metal ? 0.72 : 0,
       side: metal ? T.FrontSide : T.DoubleSide,
       bumpMap: map,
-      bumpScale: metal ? 0.002 : 0.005,
+      bumpScale: metal ? 0.012 : 0.005,
     });
   }
   return {

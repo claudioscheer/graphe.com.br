@@ -63,9 +63,9 @@ canvas:active {
   cursor: grabbing;
 }
 [hidden],
-.clean :is(header, footer, aside, #pins, #metrics, #touch),
+.clean :is(header, footer, aside, #pins, #metrics),
 .clean:after,
-.error :is(canvas, footer, #pins, aside, #touch, #metrics) {
+.error :is(canvas, footer, #pins, aside, #metrics) {
   display: none !important;
 }
 header,
@@ -96,8 +96,6 @@ header {
 }
 footer {
   bottom: max(26px, env(safe-area-inset-bottom));
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
 }
 #brand {
   gap: 14px;
@@ -118,6 +116,7 @@ h2 {
   text-wrap: balance;
 }
 h1 {
+  white-space: nowrap;
   font-size: clamp(26px, 2.25vw, 44px);
 }
 #ref {
@@ -235,10 +234,6 @@ aside {
 }
 #popup.objects {
   left: var(--pad);
-}
-#popup.controls {
-  right: var(--pad);
-  padding-bottom: 20px;
 }
 #popup h2 {
   font-size: 23px;
@@ -435,38 +430,7 @@ aside p {
 .group > span {
   padding: 0 14px;
 }
-#touch {
-  display: none;
-  position: fixed;
-  bottom: 92px;
-  left: var(--pad);
-  z-index: 3;
-  gap: 3px;
-  touch-action: none;
-}
-#touch button {
-  background: #201f1dbb;
-  user-select: none;
-}
-#touch button:active {
-  background: var(--ink);
-}
-#touch button:first-child {
-  grid-column: 2;
-}
-#touch button:nth-child(2) {
-  grid-column: 1;
-}
-#touch button:nth-child(5) {
-  grid-area: 2/5;
-}
-#touch button:nth-child(6) {
-  grid-area: 1/5;
-}
 @media (pointer: coarse) {
-  #touch {
-    display: grid;
-  }
   button,
   .group > button,
   nav .group > button {
@@ -556,9 +520,6 @@ aside p {
     font-size: 14px;
     padding: 0 4px;
   }
-  #touch {
-    bottom: 78px;
-  }
 }
 @media (max-height: 510px) {
   header {
@@ -571,9 +532,6 @@ aside p {
   #brand > svg {
     display: none;
   }
-  #touch {
-    bottom: 64px;
-  }
   #popup {
     bottom: 68px;
     max-height: calc(100dvh - 85px);
@@ -583,41 +541,6 @@ aside p {
   * {
     animation: none !important;
     transition: none !important;
-  }
-}
-#compass {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 13px;
-  letter-spacing: 0.09em;
-  font-weight: 550;
-  text-shadow: 0 1px 5px #140d08;
-  white-space: pre;
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-#compass:before,
-#compass:after {
-  content: "";
-  height: 7px;
-  width: 46px;
-  background: repeating-linear-gradient(
-    90deg,
-    #fff9edaa 0 1px,
-    transparent 1px 9px
-  );
-}
-#compass:empty,
-.inspect #compass,
-.error #compass {
-  display: none;
-}
-@media (max-width: 950px) {
-  #compass {
-    display: none;
   }
 }
 @media (max-width: 760px) {
@@ -727,77 +650,6 @@ aside p {
     padding: 0 8px;
   }
 }
-
-#places,
-#notice {
-  position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-}
-#places {
-  top: max(24px, env(safe-area-inset-top));
-}
-#places button {
-  padding-inline: 20px;
-  gap: 11px;
-}
-#places svg:last-child {
-  width: 15px;
-}
-#compass {
-  top: 55px;
-}
-.section #compass,
-.inspect #places,
-.inspect #notice,
-.error #places,
-.error #notice,
-.clean #notice {
-  display: none;
-}
-#notice {
-  bottom: max(88px, calc(64px + env(safe-area-inset-bottom)));
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  border-radius: 18px;
-  background: var(--chrome);
-  padding: 10px 18px;
-  pointer-events: none;
-  text-align: center;
-  text-wrap: balance;
-  font-size: 14px;
-  line-height: 1.4;
-}
-#notice:has(> button:only-child) {
-  padding: 0;
-  border-radius: 24px;
-}
-#notice strong {
-  color: var(--gold);
-  font-weight: 500;
-}
-#notice strong ~ button {
-  margin: 8px auto 0;
-  background: var(--gold);
-  color: var(--ink);
-  min-height: 36px;
-}
-#popup.places {
-  left: 50%;
-  transform: translateX(-50%);
-  top: max(82px, calc(env(safe-area-inset-top) + 54px));
-  bottom: auto;
-}
-#popup.places h3 {
-  margin: 12px 8px 4px;
-  border-top: 1px solid #0002;
-  padding-top: 15px;
-  font-weight: 550;
-  font-size: 14px;
-}
-#popup.places [aria-pressed="true"] {
-  background: #e6dccb;
-}
 .study-actions {
   display: flex;
   flex-wrap: wrap;
@@ -812,50 +664,6 @@ aside p {
 }
 .study-actions svg {
   flex-shrink: 0;
-}
-@media (max-width: 950px) {
-  #places {
-    top: 84px;
-  }
-  #popup.places {
-    top: 136px;
-    max-height: calc(100dvh - 148px);
-  }
-}
-@media (max-width: 760px) {
-  #places {
-    top: 66px;
-  }
-  #places button {
-    font-size: 14px;
-    min-height: 40px;
-  }
-  #popup.places {
-    top: 112px;
-    max-height: calc(100dvh - 124px);
-  }
-  #notice {
-    font-size: 12px;
-    bottom: 71px;
-  }
-}
-@media (pointer: coarse) {
-  body:not(.section) #notice {
-    left: auto;
-    right: 12px;
-    transform: none;
-    max-width: calc(100vw - 188px);
-    padding: 8px;
-  }
-  #notice button {
-    white-space: normal;
-    min-width: 0;
-    padding: 4px 10px;
-    font-size: 13px;
-  }
-}
-#notice {
-  z-index: 2;
 }
 #dimensions {
   position: fixed;
@@ -941,17 +749,14 @@ aside p {
     gap: 2px;
   }
 }
-#popup.language > button,
-#popup.places > button {
+#popup.language > button {
   flex-direction: row;
   padding-inline: 12px;
 }
-#popup.language > button:not(:has(svg)),
-#popup.places > button:not(:has(svg)) {
+#popup.language > button:not(:has(svg)) {
   justify-content: flex-start;
 }
-#popup.language > button svg,
-#popup.places > button svg {
+#popup.language > button svg {
   order: 1;
   flex-shrink: 0;
 }
@@ -967,72 +772,14 @@ aside p {
   }
 }
 
-#roles,
 #ceremonies {
   position: absolute;
   top: calc(100% + 16px);
-}
-#roles {
-  left: 0;
-}
-#roles button {
-  padding: 8px 16px;
-  line-height: 1.2;
-  text-align: left;
-}
-#roles small {
-  display: block;
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 440;
-  margin-top: 3px;
-}
-#roles svg:last-child {
-  width: 15px;
-}
-.inspect #roles,
-.error #roles {
-  display: none;
 }
 aside .rail:first-child span {
   font-size: 14px;
   color: #865420;
   margin-right: auto;
-}
-#popup.roles {
-  width: min(390px, 100vw - 24px);
-  left: var(--pad);
-  top: max(92px, calc(66px + env(safe-area-inset-top)));
-  bottom: auto;
-  max-height: calc(100dvh - 112px);
-  padding: 12px 20px;
-}
-#popup.roles .roster {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin: 12px 0 16px;
-}
-#popup.roles .roster button {
-  border: 1px solid #d1c3ab;
-  font-size: 15px;
-  border-radius: 10px;
-  white-space: normal;
-  padding: 4px 8px;
-  min-height: 44px;
-}
-#popup.roles .roster button[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--gold);
-  border-color: var(--ink);
-}
-#popup.roles label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
-  font-size: 14px;
-  margin: 8px 0;
 }
 #popup select {
   background: transparent;
@@ -1049,170 +796,6 @@ aside .rail:first-child span {
     background-position: right 12px center;
   }
 }
-#popup.roles select {
-  min-width: 0;
-  border: 1px solid #c3b69e;
-  border-radius: 8px;
-  font: inherit;
-  font-weight: 520;
-  max-width: 70%;
-}
-.rights {
-  border-block: 1px solid var(--rule);
-  margin: 14px 0;
-  padding: 9px 0;
-}
-.rule,
-.rule span {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.rule {
-  justify-content: space-between;
-  font-size: 14px;
-  padding: 4px 0;
-}
-.rule span {
-  font-weight: 530;
-  text-align: right;
-  color: #734d1f;
-}
-.rule svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-#popup.roles p {
-  margin: 10px 0;
-  line-height: 1.4;
-  font-size: 15px;
-}
-#popup.roles strong {
-  color: #825522;
-  font-weight: 530;
-  white-space: nowrap;
-}
-#popup.roles small {
-  display: block;
-  color: #665943;
-  font-size: 13px;
-  line-height: 1.4;
-}
-#popup.roles .rail:last-child {
-  margin: 14px 0 0;
-  border: 0;
-  padding: 0;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-#popup.roles button[data-action="restart"] {
-  font-size: 14px;
-  padding: 0 8px;
-}
-#popup.roles .rail:last-child button:last-child {
-  background: var(--ink);
-  color: var(--ivory);
-  margin-left: auto;
-}
-#notice.participant {
-  max-width: min(580px, 100vw - 40px);
-  padding: 12px 20px;
-}
-.explanation strong {
-  white-space: nowrap;
-}
-.routes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 9px;
-}
-.routes button {
-  padding: 6px 15px;
-  min-height: 40px;
-  font-size: 14px;
-  background: #ffffff18;
-  white-space: normal;
-}
-.routes button:first-child {
-  background: var(--gold);
-  color: var(--ink);
-}
-.routes button:hover {
-  box-shadow: inset 0 0 0 2px var(--ivory);
-}
-.routes svg {
-  flex-shrink: 0;
-  width: 16px;
-}
-@media (max-width: 950px) {
-  #roles button {
-    font-size: 14px;
-    padding: 7px 12px;
-  }
-}
-@media (max-width: 760px) {
-  #roles {
-    position: fixed;
-    left: var(--pad);
-    top: 66px;
-  }
-  #places {
-    left: auto;
-    right: var(--pad);
-    transform: none;
-  }
-  #places button,
-  #roles button {
-    min-height: 44px;
-    font-size: 13px;
-    gap: 6px;
-    padding-inline: 10px;
-    white-space: normal;
-    max-width: calc(50vw - 15px);
-  }
-  #roles small {
-    font-size: 11px;
-  }
-  #popup.roles {
-    top: 66px;
-    max-height: calc(100dvh - 78px);
-    padding: 10px 14px;
-  }
-  #notice.participant {
-    font-size: 12px;
-    padding: 10px 14px;
-  }
-  .routes button {
-    font-size: 13px;
-    min-height: 44px;
-  }
-}
-@media (max-width: 500px) {
-  #roles svg:first-child,
-  #places svg:first-child {
-    display: none;
-  }
-}
-@media (pointer: coarse) {
-  body:not(.section) #notice.participant {
-    max-width: min(540px, 100vw - 202px);
-  }
-}
-@media (max-width: 500px) and (pointer: coarse) {
-  body:not(.section) #notice.participant {
-    max-width: calc(100vw - 162px);
-  }
-  #touch {
-    left: 6px;
-  }
-  #notice.participant .routes button {
-    width: 100%;
-    padding: 4px 7px;
-  }
-}
 
 /* Ceremonies */
 #ceremonies {
@@ -1222,18 +805,7 @@ aside .rail:first-child span {
   color: var(--gold);
 }
 :is(.error, .inspect, .section) #ceremonies,
-.ceremony
-  :is(
-    #roles,
-    #places,
-    #compass,
-    #ceremonies,
-    #pins,
-    footer,
-    #touch,
-    #notice,
-    #dimensions
-  ),
+.ceremony :is(#ceremonies, #pins, footer, #dimensions),
 .reading #service,
 #service:empty {
   display: none !important;
@@ -1267,10 +839,6 @@ aside .rail:first-child span {
   background: var(--ink);
   color: var(--ivory);
   border-radius: 24px;
-}
-#popup.ceremonies > button[data-action="participate"] {
-  background: var(--gold);
-  color: var(--ink);
 }
 #popup.ceremonies > button:hover {
   background: #6a4620;
@@ -1338,19 +906,6 @@ aside .rail:first-child span {
   margin: 6px 0 14px;
   line-height: 1.4;
 }
-.service-card progress {
-  display: block;
-  border: 0;
-  width: 100%;
-  height: 3px;
-  accent-color: var(--gold);
-}
-.service-card progress::-webkit-progress-bar {
-  background: #fff2d22e;
-}
-.service-card progress::-webkit-progress-value {
-  background: var(--gold);
-}
 .transport {
   display: flex;
   align-items: center;
@@ -1373,13 +928,6 @@ aside .rail:first-child span {
 .transport button:disabled {
   opacity: 0.36;
   cursor: default;
-}
-.transport [data-action="do-step"] {
-  background: var(--gold);
-  color: var(--ink);
-}
-.transport [data-action="do-step"]:hover {
-  background: var(--ivory);
 }
 #reading {
   position: fixed;
@@ -1430,7 +978,7 @@ aside .rail:first-child span {
   #ceremonies {
     position: fixed;
     right: var(--pad);
-    top: 125px;
+    top: 66px;
   }
   #ceremonies button {
     font-size: 13px;
@@ -1478,12 +1026,6 @@ aside .rail:first-child span {
     min-width: 40px;
     min-height: 42px;
   }
-  .transport [data-action="do-step"] {
-    order: -1;
-    width: 100%;
-    font-size: 14px;
-    margin-block: 3px;
-  }
 }
 @media (max-height: 510px) and (orientation: landscape) {
   .ceremony #brand,
@@ -1514,11 +1056,6 @@ aside .rail:first-child span {
   }
   .transport {
     margin-top: 3px;
-  }
-  .transport [data-action="do-step"] {
-    width: auto;
-    order: 0;
-    min-height: 36px;
   }
   .transport button {
     min-height: 36px;
@@ -1660,4 +1197,301 @@ aside article .reference {
     min-height: 38px;
     padding: 6px 10px;
   }
+}
+
+/* Rooms */
+#rooms {
+  position: fixed;
+  left: 50%;
+  bottom: max(26px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 3;
+}
+#rooms button {
+  min-height: 46px;
+  font-size: 16px;
+  padding: 0 22px;
+  border-radius: 26px;
+}
+.ceremony #rooms,
+.clean #rooms,
+.error #rooms {
+  display: none;
+}
+#notice {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(96px, calc(72px + env(safe-area-inset-bottom)));
+  width: max-content;
+  max-width: min(620px, 100vw - 32px);
+  padding: 9px 18px;
+  border-radius: 18px;
+  background: var(--chrome);
+  font-size: 15px;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.section #notice {
+  bottom: max(88px, calc(64px + env(safe-area-inset-bottom)));
+}
+:is(.inspect, .error, .clean, .ceremony) #notice {
+  display: none;
+}
+#compass {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0.09em;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 5px #140d08;
+}
+#compass:before,
+#compass:after {
+  content: "";
+  height: 7px;
+  width: 46px;
+  background: repeating-linear-gradient(
+    90deg,
+    #fff9edaa 0 1px,
+    transparent 1px 9px
+  );
+}
+#compass:empty,
+:is(.inspect, .error, .section, .ceremony) #compass {
+  display: none;
+}
+#popup.study {
+  left: var(--pad);
+}
+#popup.controls {
+  right: var(--pad);
+  width: min(410px, 100vw - 24px);
+  padding-bottom: 14px;
+}
+#popup.controls .row {
+  padding-block: 6px;
+}
+#popup.controls p {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: #665943;
+}
+@media (max-width: 1280px) {
+  #compass {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  #rooms {
+    bottom: max(84px, calc(70px + env(safe-area-inset-bottom)));
+  }
+  #notice {
+    bottom: max(150px, calc(136px + env(safe-area-inset-bottom)));
+  }
+  #popup:not(.language, .ceremonies) {
+    bottom: 84px;
+  }
+}
+@media (max-width: 760px) {
+  #rooms {
+    bottom: max(68px, calc(58px + env(safe-area-inset-bottom)));
+  }
+  #rooms button {
+    font-size: 14px;
+    min-height: 42px;
+    padding: 0 14px;
+  }
+  #notice {
+    font-size: 13px;
+    bottom: max(128px, calc(118px + env(safe-area-inset-bottom)));
+  }
+}
+@media (max-height: 510px) {
+  #rooms {
+    bottom: 8px;
+  }
+  #rooms button {
+    padding: 0 12px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  #notice {
+    bottom: 64px;
+  }
+}
+
+/* People on stage */
+#people {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.reading #people,
+.clean #people {
+  display: none;
+}
+#people > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 210px;
+  padding: 5px 13px 6px;
+  border-radius: 13px;
+  background: rgb(27 26 24 / 78%);
+  text-align: center;
+  line-height: 1.25;
+}
+#people > div:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: rgb(27 26 24 / 78%);
+}
+#people strong {
+  display: block;
+  font-weight: 540;
+  font-size: 14px;
+  color: var(--gold);
+}
+#people span {
+  display: block;
+  font-size: 13px;
+  text-wrap: balance;
+}
+#curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #1d1812;
+  opacity: 0;
+  pointer-events: none;
+}
+#curtain.rise {
+  animation: rise 0.7s ease-out;
+}
+@keyframes rise {
+  from {
+    opacity: 1;
+  }
+}
+@media (max-width: 760px) {
+  #people > div {
+    max-width: 148px;
+    padding: 4px 9px 5px;
+  }
+  #people strong {
+    font-size: 12px;
+  }
+  #people span {
+    font-size: 11.5px;
+  }
+}
+.chapters {
+  display: flex;
+  gap: 4px;
+}
+.chapters button {
+  flex: 1;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0;
+  background: none;
+  border-radius: 3px;
+}
+.chapters button:before {
+  content: "";
+  grid-area: 1/1;
+  width: 100%;
+  height: 4px;
+  border-radius: 3px;
+  background: #fff2d22e;
+}
+.chapters button {
+  display: grid;
+  align-items: center;
+}
+.chapters button:hover {
+  background: none;
+}
+.chapters button:hover:before {
+  background: #fff2d270;
+}
+.chapters i {
+  grid-area: 1/1;
+  width: 100%;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--gold);
+  transform-origin: left;
+}
+
+/* The breastpiece */
+.stones {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  direction: rtl;
+  gap: 6px;
+  padding: 14px;
+  margin: 18px 0 4px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #7c5a24, #b98d3f 45%, #7c5a24);
+}
+aside .stones button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 7px 4px 5px;
+  border-radius: 9px;
+  background: #2b2013;
+  color: var(--ivory);
+  font-size: 13px;
+}
+aside .stones button:hover {
+  background: #4a371e;
+}
+aside .stones button[aria-pressed="true"] {
+  background: #fff3d6;
+  color: var(--ink);
+}
+.stones i {
+  width: 38px;
+  height: 25px;
+  border-radius: 9px;
+  background:
+    radial-gradient(circle at 32% 24%, #ffffffb0, transparent 34%),
+    radial-gradient(circle at 60% 120%, #ffffff40, transparent 60%),
+    var(--stone);
+  box-shadow:
+    0 0 0 2px #e6bc62,
+    0 1px 4px #0008;
+}
+aside .rail.stone-rail {
+  margin: 12px -8px 0;
+  justify-content: space-between;
+}
+aside .stone-rail span {
+  font-size: 14px;
+  color: #865420;
+}
+aside article bdi {
+  font-size: 1.25em;
+  margin-left: 0.3em;
 }

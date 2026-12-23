@@ -23,7 +23,7 @@ Use the [materials study](research/materials.md) to assign surfaces. Model the s
 
 Use believable proportions and role-specific garments. Check cloth motion at the wrists and hem, hand contact with vessels, coordinated carrying and transitions between walking and standing. Use the [garment study](research/priesthood.md) for clothing changes. Show people at work in the appropriate area and occasion.
 
-Preserve the seriousness of the sacrifices. Show participants, animals, vessels, fire and the sequence of service. At graphic moments, shift the camera to the responsible participant or a relevant object and explain what takes place in captions. Keep transitions discreet. Avoid graphic close-ups, scoring and rewards.
+Preserve the seriousness of the sacrifices. Show participants, animals, vessels, fire and the sequence of service. At graphic moments, leave the act out and explain what takes place in captions. Keep transitions discreet. Avoid graphic close-ups, scoring and rewards.
 
 ## Interface
 

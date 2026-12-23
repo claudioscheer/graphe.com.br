@@ -1,7 +1,7 @@
 import "./stage.test.mjs";
 import "./ceremonies.test.mjs";
-import "./access.test.mjs";
-import "./camera.test.mjs";
+import "./explore.test.mjs";
+import "./vestments.test.mjs";
 import { campLayout, sideOf, sides } from "./.emit/camps.js";
 import { meters } from "./.emit/text.js";
 import assert from "node:assert/strict";

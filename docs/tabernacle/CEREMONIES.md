@@ -1,22 +1,22 @@
 # Ceremonies and changes of camp
 
-Each lesson follows one occasion. At every step, show who acts, where the action takes place, what changes and which passage describes it. A visitor following the worshipper should see exactly when the priest takes over.
+Each lesson follows one occasion. At every step, show who acts, where the action takes place, what changes and which passage describes it. A visitor should see exactly when the priest takes over from the worshipper.
 
 ## In the browser
 
-[Open the player](../../tabernacle/README.md#follow-a-ceremony) from the courtyard or either room. The [lesson menu](ceremonies/menu.jpg) offers thirteen lessons and 78 steps in English, Portuguese and Spanish. Start with the burnt offering to see the handoff from the worshipper to the priests. In the Day of Atonement lesson, compare [the two goats](ceremonies/lots.jpg) with [Aaron’s service inside the veil](ceremonies/aaron-mobile.jpg).
+[Open the player](../../tabernacle/README.md#watch-a-ceremony) from the courtyard or either room. The lesson menu offers thirteen lessons and 78 steps in English, Portuguese and Spanish. Start with the burnt offering to see the handoff from the worshipper to the priests. In the Day of Atonement lesson, compare [the two goats](ceremonies/lots.jpg) with [Aaron’s service inside the veil](ceremonies/aaron.jpg).
 
 [![A priest and lamb beside the bronze altar during the morning lesson](ceremonies/lamb.jpg)](ceremonies/lamb.jpg)
 
-The player cuts between locations. On a participant’s turn, movement follows a short path to a mark. The figures, gestures, vessels, staging and elapsed time are illustrative. The captions describe actions that the scenes condense or leave off camera, including slaughter, bathing and the handling of portions. The tent remains assembled throughout. Variant offerings are explained in the notes. Departure and arrival below describe future work.
+Every step plays by itself. Labels above the people say who they are and what they are doing. The camera glides between nearby views and fades briefly between distant places. The figures, gestures, vessels, staging and elapsed time are illustrative. The captions describe actions that the scenes condense or leave off camera, including slaughter, bathing and the handling of portions. The tent remains assembled throughout. Variant offerings are explained in the notes. Departure and arrival below describe future work.
 
-The [sequence tests](../../tabernacle/ceremonies.test.mjs) cover assignments, replay, captions and the distinct entries behind the veil. The [browser checks](../../tabernacle/test.mjs) exercise playback, the transcript, switching languages, touch input, shared links and returning to exploration. Biblical and historical review remain separate from these checks.
+The [sequence tests](../../tabernacle/ceremonies.test.mjs) cover replay, captions and the distinct entries behind the veil. The [stage tests](../../tabernacle/stage.test.mjs) play all 78 steps with the real figures and check that the people stay on the ground and in view. The [browser checks](../../tabernacle/test.mjs) exercise playback, the name labels, the transcript, switching languages, touch input, shared links and returning to exploration. Biblical and historical review remain separate from these checks.
 
-## Playback and participation
+## Playback
 
-In Watch, the visitor follows narrated scenes. In Participate, the visitor chooses an available [role](ROLES.md), walks to the indicated location and confirms an assigned action. Show other participants completing their parts. Keep the experience unscored. Depict animals, vessels, incense, smoke and fire. Explain the sacrifice plainly, with a discreet cut during graphic moments. The visitor can follow the text without playing the animation.
+The visitor watches. There is no role to choose and nothing to confirm. Keep the experience unscored. Show the animals, vessels, incense, smoke and fire, and what the priest lays on the altar. Leave out the slaughter itself and describe it in the caption. The visitor can follow the text without playing the animation.
 
-Give every step a stable identifier, passage, actor, location, objects, prerequisites, before and after states, caption, narration segment and optional [Christian connection](research/symbolism.md). Identify reconstructed blocking and pauses. Offer pause, previous, next, replay and exit. Restoring a step resets clothing, attendance, object locations and permissions together. Changing language or sky lighting leaves the step intact. The selected historical occasion remains visible.
+Give every step a stable identifier, passage, actor, location, objects, prerequisites, before and after states, caption, narration segment and optional [Christian connection](research/symbolism.md). Identify reconstructed blocking and pauses. Offer pause, previous, next, replay and exit. Restoring a step resets clothing, attendance and object locations together. Changing language or sky lighting leaves the step intact. The selected historical occasion remains visible.
 
 ## Ordinary service
 

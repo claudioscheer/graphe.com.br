@@ -1,501 +1,437 @@
-import { altarX, ramp, rampHeight } from "../altar.js";
-import { ascending, Offerings } from "./offerings.js";
 import * as T from "three/webgpu";
-import { relief } from "../desert.js";
-import { traveler } from "../movement.js";
-import { Gestures } from "./gestures.js";
-import { prostration } from "./prostration.js";
-import { animal, vessel, plume } from "./models.js";
-import type { Animal, Site, Visual } from "./lessons.js";
-import type { Run } from "./run.js";
+import { altarX, woodTop } from "../altar.js";
+import { Creature } from "../creature.js";
+import type { Figures } from "../figures.js";
+import { Fire, Smoke } from "../fire.js";
+import { Person, type Pose } from "../person.js";
+import type { Face } from "../rig.js";
+import type { Dress } from "../wardrobe.js";
 import type { Id } from "../text.js";
+import { Effects } from "./effects.js";
+import { Stains } from "./blood.js";
+import type { Animal, Copy } from "./lessons.js";
+import { ewer, firepan, loaf, spread, vessel } from "./models.js";
+import type { Run } from "./run.js";
+import { compose, type Scene } from "./scenes.js";
+import { Track, type Spot, type Step } from "./track.js";
+
 const { smoothstep, clamp } = T.MathUtils;
-const west = Math.PI / 2;
-// Each shot is relative to the actor's feet. The local approach is along -Z.
-// Camera positions, distances and timings are illustrative.
-type Shot = [
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-  number,
-];
-const shots: Record<Site | "glory" | "ascent" | "clothe", Shot> = {
-  entrance: [-4, 0, west, 6.3, 4.15, 6.5, -0.75, 1.74, -0.91],
-  basin: [6.72, 0, west, 6, 4.65, 2.85, 0, 1.79, -0.94],
-  altar: [26.65, 0, west, 8, 5.1, 6.4, -0.24, 1.98, -2.36],
-  ascent: [altarX, ramp.top + 0.57, 0, 10.95, 7.6, 0.6, 0, 3.5, -1.23],
-  clothe: [-4, 0, west, 3.9, 4.1, 8.6, 0.45, 1.86, -1.52],
-  glory: [27.25, 0, west, 10.45, 7.45, 7.15, 0.66, 1.65, -1.25],
-  camp: [89, 0, -west, 5.5, 3.66, 6, 0.5, 1.78, -0.45],
-  outside: [131, 31, -west, 6.8, 2.75, 7.2, -0.64, 1.62, -1.75],
-  lamp: [-20, 1.42, Math.PI, 4.05, 3.45, 4.76, 0, 1.95, -0.74],
-  table: [-20, -1.25, 0, 3.63, 3.62, 5.36, 0, 1.72, -0.72],
-  incense: [-25.35, 0, west, 3.95, 3.83, 3.23, 0, 1.87, -0.76],
-  veil: [-23, 0, west, 3.6, 3.7, 4.2, -0.71, 1.7, -0.33],
-  ark: [-32.04, 0, west, 4, 3.56, 1.38, 0, 1.83, -1.45],
-  gate: [9, -7, west, 21, 19, 22, 0, 4, -26],
-};
-function shot(run: Run) {
-  if (run.step.id === "clothe") return shots.clothe;
-  return shots[
-    ascending(run)
-      ? "ascent"
-      : run.step.id === "glory"
-        ? "glory"
-        : run.step.site
-  ];
-}
-const props: Partial<Record<Visual, Parameters<typeof vessel>[0]>> = {
-  payment: "silver",
-  offer: "grain",
-  grain: "grain",
-  meal: "bread",
-  bread: "bread",
-  blood: "blood",
-  household: "blood",
-  people: "blood",
-  cleanse: "blood",
-  smoke: "coal",
-  entry: "coal",
-  oil: "wine",
-  wine: "wine",
-  ash: "ash",
-  remove: "ash",
-  wash: "water",
-  dedicate: "wine",
-  lots: "silver",
-};
-const beasts: Partial<Record<Visual, Animal>> = {
-  bull: "bull",
-  lay: "bull",
-  goat: "goat",
-  calf: "calf",
-  lamb: "lamb",
-  ram: "ram",
-  lots: "goat",
-  confess: "goat",
-  send: "goat",
-  goats: "goat",
-  rams: "ram",
-};
+const V = T.Vector3;
 export type FrameBounds = { top: number; bottom: number };
+const still: Step = { x: 0, z: 0, heading: 0, travelled: 0, speed: 0 };
+
+// Something that walks along a track over the ground.
+abstract class Walker {
+  step = still;
+  ground: (x: number, z: number) => number = () => 0;
+  protected track = new Track([[0, 0]]);
+  abstract readonly body: T.Object3D;
+  walk(points: Spot[], start = 0, pace = 2, face?: number) {
+    this.track = new Track(points, start, pace, face);
+    this.move(0);
+  }
+  get end() {
+    return this.track.end;
+  }
+  move(t: number) {
+    const { x, z, heading } = (this.step = this.track.at(t));
+    this.body.position.set(x, this.ground(x, z), z);
+    this.body.rotation.y = heading;
+    this.body.updateMatrixWorld(true);
+  }
+  local(p: T.Vector3) {
+    return this.body.worldToLocal(p);
+  }
+  world(p: T.Vector3) {
+    return this.body.localToWorld(p);
+  }
+}
+export class Performer extends Walker {
+  who!: Copy;
+  doing!: Copy;
+  labeled = true;
+  dt = 0;
+  constructor(readonly person: Person) {
+    super();
+  }
+  get body() {
+    return this.person.body;
+  }
+  dress(outfit: Dress) {
+    this.person.dress(outfit);
+  }
+  pose(pose: Pose, t: number) {
+    this.person.pose(pose, this.step.travelled, this.step.speed, this.dt, t);
+  }
+}
+class Animated extends Walker {
+  constructor(readonly creature: Creature) {
+    super();
+  }
+  get body() {
+    return this.creature.body;
+  }
+  get height() {
+    return this.creature.height;
+  }
+}
+type Prop = "ewer" | "censer" | "ashpan" | "heap" | "spread";
+
 export class Stage {
   readonly camera = new T.PerspectiveCamera(44, 1, 0.05, 1400);
   readonly root = new T.Group();
-  private actor = traveler(true);
-  flame = 1;
-  private offerings = new Offerings();
-  private gestures = new Gestures();
-  private assistants = [traveler(true), traveler(true), traveler(true)];
-  private bows = this.assistants.map(prostration);
-  private marker = new T.Mesh(
-    new T.RingGeometry(0.59, 0.72, 64).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xffdf83, side: T.DoubleSide }),
+  readonly effects = new Effects();
+  readonly stains = new Stains();
+  // Fire on the great altar, its smoke, a fire elsewhere and a descending cloud.
+  flame = 0.75;
+  smoke = 0.3;
+  away?: T.Vector3;
+  cloud = 0;
+  open = false;
+  private readonly cast = new Map<Face, Performer>();
+  private readonly herd = new Map<string, Animated>();
+  private readonly store = new Map<string, T.Object3D>();
+  private readonly cuts: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] =
+    [];
+  private used = 0;
+  private active: Performer[] = [];
+  private animals: Animated[] = [];
+  private readonly fumes = new Smoke(
+    20,
+    { height: 3.4, start: 0.24, end: 1.7, drift: 0.16, rate: 0.16 },
+    0xd9cfc0,
   );
-  private flock = new Map<string, ReturnType<typeof animal>>();
-  private vessels = new Map<string, T.Mesh>();
-  private cloud = plume();
-  private focus = new T.Vector3();
+  private readonly cover = new Smoke(
+    34,
+    { height: 9, start: 13, end: 17, drift: 3, rate: 0.022 },
+    0xf2ead9,
+  );
+  private readonly pyre = new Fire(0.8);
+  private scene?: Scene;
   private last?: Run["step"];
   private lastRun?: Run;
+  private readonly focus = new V();
+  private readonly held = new V();
+  private readonly heldFocus = new V();
+  // Counts jumps between distant places, so the page can soften them.
+  jumps = 0;
+  private easing = 1;
   private yaw = 0;
+  private lift = 0;
   private zoom = 1;
-  private time = 0;
-  private pour: T.Mesh;
-  private lastPosition = 0;
-  private dressed = false;
-  private reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  private readonly reduced = matchMedia("(prefers-reduced-motion: reduce)");
   constructor(
     scene: T.Scene,
-    private objects: Record<Id, T.Group>,
+    private readonly objects: Record<Id, T.Group>,
+    private readonly figures: Figures,
   ) {
     this.root.visible = false;
-    this.marker.position.y = 0.032;
-    this.pour = new T.Mesh(
-      new T.CylinderGeometry(0.024, 0.035, 1, 10),
-      new T.MeshStandardMaterial({
-        color: 0x86becb,
-        transparent: true,
-        opacity: 0.75,
-      }),
-    );
     this.root.add(
-      this.marker,
-      this.actor.body,
-      ...this.assistants.map(pair => pair.body),
-      this.cloud.group,
-      this.pour,
-      this.gestures.group,
-      this.offerings.group,
+      this.effects.group,
+      this.stains.group,
+      this.fumes.group,
+      this.cover.group,
+      this.pyre.group,
     );
     scene.add(this.root);
   }
+  get bread() {
+    return this.objects["bread-of-the-presence"];
+  }
   stop() {
     this.root.visible = false;
-    this.objects["bread-of-the-presence"].visible = true;
-    this.lastRun = undefined;
+    this.bread.visible = true;
+    this.last = this.lastRun = undefined;
+    this.flame = 0.75;
+    this.smoke = 0.3;
   }
-  look(dx: number) {
-    this.yaw = clamp(this.yaw + dx * 0.002, -0.45, 0.45);
+
+  // ---- Building blocks for the scenes
+  actor(face: Face, dress: Dress, who: Copy, doing: Copy, labeled = true) {
+    // Every person on stage at once has a separate face or build.
+    let key = face;
+    if (this.active.includes(this.cast.get(key)!))
+      key = (["elder", "young", "priest", "moses", "aaron"] as const).find(
+        f => !this.active.includes(this.cast.get(f)!),
+      )!;
+    let a = this.cast.get(key);
+    if (!a) {
+      a = new Performer(new Person(this.figures, key, this.cast.size));
+      this.cast.set(key, a);
+      this.root.add(a.body);
+    }
+    a.ground = () => 0;
+    a.dress(dress);
+    for (const layer of Object.keys(a.person.garments.worn))
+      a.person.garments.worn[layer as keyof typeof a.person.garments.worn] = 1;
+    a.person.settle();
+    Object.assign(a, { who, doing, labeled });
+    a.body.visible = true;
+    this.active.push(a);
+    return a;
+  }
+  beast(kind: Animal, i = 0) {
+    const key = kind + i;
+    let a = this.herd.get(key);
+    if (!a) {
+      a = new Animated(new Creature(this.figures, kind, i));
+      this.herd.set(key, a);
+      this.root.add(a.body);
+    }
+    a.ground = () => 0;
+    a.body.visible = true;
+    this.animals.push(a);
+    return a;
+  }
+  private stored(key: string, make: () => T.Object3D) {
+    let item = this.store.get(key);
+    if (!item) {
+      item = make();
+      this.store.set(key, item);
+      this.root.add(item);
+    }
+    item.visible = true;
+    item.rotation.set(0, 0, 0);
+    item.scale.setScalar(1);
+    return item;
+  }
+  vessel(kind: Parameters<typeof vessel>[0]) {
+    return this.stored("vessel-" + kind, () => vessel(kind));
+  }
+  loaf(i: number, radius: number) {
+    return this.stored("loaf-" + radius + i, () => loaf(i * 2.7, radius));
+  }
+  prop(kind: Prop, finish = "") {
+    return this.stored(kind + finish, () => {
+      switch (kind) {
+        case "ewer":
+          return ewer(finish ? 0xe5ab4e : undefined);
+        case "censer":
+          return firepan(true, 0xc98a3f);
+        case "ashpan":
+          return firepan(false);
+        case "spread":
+          return spread();
+        case "heap":
+          return heap();
+      }
+    });
+  }
+  cut(kind: "haunch" | "ribs" | "fat") {
+    let item = this.cuts.find((m, i) => i >= this.used && m.name === kind);
+    if (!item) {
+      item = new T.Mesh(
+        this.figures["cut-" + kind],
+        new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.46 }),
+      );
+      item.name = kind;
+      item.castShadow = item.receiveShadow = true;
+      this.root.add(item);
+      this.cuts.push(item);
+    }
+    // Keep the meshes in use at the front of the list.
+    const at = this.cuts.indexOf(item);
+    [this.cuts[at], this.cuts[this.used]] = [this.cuts[this.used], item];
+    this.used++;
+    item.visible = true;
+    item.rotation.set(0, 0, 0);
+    this.char(item, 0);
+    return item;
+  }
+  // Brown, blacken and shrink a portion, with a glow at the height of the fire.
+  char(item: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>, k: number) {
+    const m = item.material;
+    const brown = smoothstep(k, 0, 0.45),
+      black = smoothstep(k, 0.35, 1);
+    m.color.setRGB(
+      1 - 0.35 * brown - 0.56 * black,
+      1 - 0.5 * brown - 0.42 * black,
+      1 - 0.52 * brown - 0.41 * black,
+    );
+    m.roughness = 0.46 + 0.5 * k;
+    m.emissive.setHex(0xff4a10);
+    m.emissiveIntensity = 0.13 * smoothstep(k, 0.3, 0.7) * (1 - 0.5 * black);
+    item.scale.set(1 - 0.24 * black, 1 - 0.44 * black, 1 - 0.24 * black);
+  }
+  // Carry an item at a point in the space of a person.
+  hold(item: T.Object3D, by: Performer, at: T.Vector3) {
+    item.position.copy(by.world(at.clone()));
+    item.rotation.order = "YXZ";
+    item.rotation.y = by.step.heading;
+  }
+  haze(at: T.Vector3, strength: number, spread = 1) {
+    this.fumes.group.position.copy(at);
+    this.fumes.group.scale.set(spread, 1, spread);
+    this.fogged = strength;
+  }
+  private fogged = 0;
+
+  look(dx: number, dy = 0) {
+    this.yaw = clamp(this.yaw - dx * 0.0032, -0.9, 0.9);
+    this.lift = clamp(this.lift + dy * 0.0024, -0.16, 0.5);
   }
   dolly(dy: number) {
-    this.zoom = clamp(this.zoom * Math.exp(0.0008 * dy), 0.68, 1.17);
+    this.zoom = clamp(this.zoom * Math.exp(0.0011 * dy), 0.55, 1.5);
+  }
+  // People on stage with their part in the scene, for the labels.
+  labels() {
+    return this.active
+      .filter(a => a.labeled)
+      .map(a => ({
+        who: a.who,
+        doing: a.doing,
+        at: a.person.bones.head
+          .getWorldPosition(new V())
+          .add(new V(0, 0.86, 0)),
+      }));
   }
   private setup(run: Run) {
-    const { site, actor, visual } = run.step;
-    if (this.last?.id === "glory") for (const bow of this.bows) bow(0);
+    const near = this.lastRun === run && this.last?.site === run.step.site;
     this.last = run.step;
     this.lastRun = run;
-    this.zoom = 1;
-    this.yaw = 0;
-    this.time = 0;
-    this.lastPosition = run.waiting ? run.stride : 0;
-    const [x, z, angle] = shot(run);
-    const clearance = site === "altar" && beasts[visual] ? 2.4 : 0;
-    this.root.position.set(
-      x + clearance,
-      site === "outside" ? relief(x, z) : 0,
-      z,
-    );
-    this.root.rotation.y = angle;
+    for (const a of this.cast.values()) a.body.visible = false;
+    for (const a of this.herd.values()) a.body.visible = false;
+    for (const item of this.store.values()) item.visible = false;
+    for (const item of this.cuts) item.visible = false;
+    this.active = [];
+    this.animals = [];
+    this.used = 0;
+    this.cloud = 0;
+    this.open = false;
+    this.bread.visible = true;
     this.root.visible = true;
-    const climb = ascending(run);
-    this.marker.position.x = run.step.id === "clothe" ? -1.78 : 0;
-    this.marker.position.y = 0.032 + (climb ? rampHeight(z) : 0);
-    this.marker.rotation.x = climb ? Math.atan(ramp.height / ramp.run) : 0;
-    if (site === "altar") this.offerings.place(this.root);
-    this.dressed = false;
-    const dress =
-      actor === "attendant"
-        ? "israelite"
-        : visual === "change"
-          ? "linen"
-          : visual === "linen"
-            ? "high-priest"
-            : run.linen
-              ? "linen"
-              : visual === "remove"
-                ? "levite"
-                : actor;
-    this.actor.dress(dress);
-    for (const item of this.vessels.values()) item.visible = false;
-    for (const item of this.flock.values()) item.root.visible = false;
-    const kind = beasts[visual];
-    if (kind) {
-      const count = visual === "lots" || visual === "rams" ? 2 : 1;
-      for (let i = 0; i < count; i++) {
-        const key = kind + i;
-        if (!this.flock.has(key)) {
-          const model = animal(kind);
-          this.root.add(model.root);
-          this.flock.set(key, model);
-        }
-        const { root } = this.flock.get(key)!;
-        root.visible = true;
-        const turn = site === "entrance" ? (visual === "lay" ? 0.48 : 0.69) : 0;
-        root.rotation.y = visual === "send" ? 0 : -west - turn;
-        root.position.set(
-          visual === "send"
-            ? -1.5
-            : visual === "bull" && site === "entrance"
-              ? -3.38
-              : visual === "lots"
-                ? -2.36 - i * 0.65
-                : -(kind === "bull" ? 2.15 : 1.38),
-          0,
-          visual === "send"
-            ? 0
-            : -1.08 - i * 1.48 - Math.sin(turn) * 1.94 * root.scale.x,
-        );
-      }
-    }
-    const vesselType = climb ? undefined : props[visual];
-    if (vesselType) {
-      if (!this.vessels.has(vesselType)) {
-        const item = vessel(vesselType);
-        this.vessels.set(vesselType, item);
-        this.root.add(item);
-      }
-      this.vessels.get(vesselType)!.visible = true;
-    }
-    const crowd = run.lesson.id === "ordination" || run.lesson.id === "eighth";
-    this.assistants.forEach((person, i) => {
-      if (run.step.id === "clothe") {
-        person.body.visible = true;
-        person.body.position.set(
-          i === 0 ? 0 : i === 1 ? -1.82 : 1.82,
-          0,
-          -2.25,
-        );
-        person.body.rotation.set(0, Math.PI + person.body.position.x * 0.16, 0);
-        return;
-      }
-      if (run.step.id === "glory") {
-        // Arrange the witnesses in an arc facing the altar. Leave space
-        // ahead of every person for the bow and the projecting poles.
-        const angle = 0.17 + i * 0.3;
-        person.dress("israelite");
-        person.body.visible = true;
-        person.body.rotation.set(0, angle, 0);
-        person.body.position.set(
-          7.6 * Math.sin(angle),
-          0,
-          7.6 * Math.cos(angle) + 23 - x,
-        );
-        return;
-      }
-      const welcome =
-        (site === "entrance" && actor === "israelite") || site === "camp";
-      person.body.visible =
-        (crowd && (!run.indoor || i === 0)) || (welcome && i === 0);
-      person.dress(
-        i === 0 && actor === "moses"
-          ? "high-priest"
-          : site === "camp"
-            ? "israelite"
-            : run.lesson.id === "eighth" && i > 0
-              ? "israelite"
-              : "priest",
-      );
-      person.body.position.set(
-        run.indoor ? -1.66 : welcome ? 1.53 : 1.7 + i * 1.16,
-        0,
-        run.indoor
-          ? -0.08
-          : welcome && kind
-            ? -2.67
-            : welcome
-              ? -1.39
-              : 0.1 - i * 0.58,
-      );
-      person.body.rotation.set(0, run.indoor ? 0 : welcome ? 2.22 : 0.7, 0);
-    });
+    // Glide between nearby views. Distant places start on a fresh shot.
+    this.held.copy(this.camera.position);
+    this.heldFocus.copy(this.focus);
+    this.scene = compose(this, run);
+    const [x, y, z] = this.scene.shot.from[0];
+    this.easing = near && this.held.distanceTo(new V(x, y, z)) < 16 ? 0 : 1;
+    if (this.easing) this.jumps++;
+    this.yaw = this.lift = 0;
+    this.zoom = 1;
   }
   frame(run: Run, dt: number, bounds?: FrameBounds) {
     if (this.last !== run.step || this.lastRun !== run) this.setup(run);
-    const { visual, site } = run.step;
+    const scene = this.scene!;
     const reduced = this.reduced.matches;
-    const delta = run.playing ? dt : 0;
-    if (!reduced) this.time += delta;
-    const t = this.time;
-    const action = run.waiting
-      ? 0
-      : reduced
-        ? 1
-        : smoothstep(run.elapsed, 0.14, 2.7);
-    const changed = action >= 0.5;
-    if (
-      (visual === "linen" || visual === "change") &&
-      this.dressed !== changed
-    ) {
-      this.dressed = changed;
-      this.actor.dress(
-        (visual === "linen") === this.dressed ? "linen" : "high-priest",
-      );
+    const step = run.playing ? dt : 0;
+    const t = reduced ? (scene.still ?? 4) : run.elapsed;
+    this.flame = scene.fire ?? 0.75;
+    this.smoke = this.flame * 0.36;
+    this.away = undefined;
+    this.fogged = 0;
+    this.effects.clear();
+    this.stains.clear();
+    this.stains.earlier(run.lesson, run.index, run.step.site);
+    for (const a of this.active) {
+      a.move(t);
+      a.dt = reduced ? 0 : step;
     }
-    // Leviticus 8:7–13. Show the tunics first, then Aaron’s regalia
-    // and the caps and sashes of his sons. Derive the changes from the
-    // lesson clock so seeking and participation share the same poses.
-    if (run.step.id === "clothe") {
-      const seconds = run.waiting ? 0 : reduced ? run.duration : run.elapsed;
-      this.assistants.forEach((helper, i) => {
-        helper.dress(
-          seconds < (i === 0 ? 1.8 : 3.9)
-            ? "tunic"
-            : i === 0
-              ? "high-priest"
-              : "priest",
-        );
-      });
+    for (const a of this.animals) a.move(t);
+    scene.update(t);
+    this.effects.finish();
+    this.stains.finish();
+    if (run.indoor) this.fumes.light.value.setRGB(0.42, 0.34, 0.26);
+    else this.fumes.light.value.setRGB(0.62, 0.56, 0.48);
+    this.fumes.update(t + 9, this.fogged * (run.indoor ? 0.62 : 1));
+    this.cover.group.position.set(-26, 9.5, 0);
+    this.cover.group.scale.set(1.5, 1, 0.75);
+    this.cover.update(t + 40, this.cloud * 1.5);
+    this.pyre.group.visible = !!this.away;
+    if (this.away) {
+      this.pyre.group.position.copy(this.away as T.Vector3);
+      this.pyre.update(t, 0.95, 0.75);
     }
-    const send = visual === "send";
-    const path = send ? -5 * smoothstep(run.elapsed, 0, run.duration) : 0;
-    const climb = ascending(run);
-    const approaching = !run.waiting && !run.confirmed && !reduced && !send;
-    const z = run.waiting
-      ? (1 - run.approach) * run.stride
-      : approaching
-        ? climb
-          ? run.stride * (1 - smoothstep(run.elapsed, 0, 1.58))
-          : 0.65 * (1 - smoothstep(run.elapsed, 0, 1.14))
-        : path;
-    this.actor.body.position.x = run.step.id === "clothe" ? -1.78 : 0;
-    this.actor.body.position.z = z;
-    if (site === "outside")
-      this.actor.body.position.y =
-        relief(this.root.position.x - z, this.root.position.z) -
-        this.root.position.y;
-    else
-      this.actor.body.position.y = climb
-        ? rampHeight(this.root.position.z + z)
-        : 0;
-    this.marker.visible = run.waiting;
-    const walk = Math.abs(z - this.lastPosition);
-    this.lastPosition = z;
-    const blessing = visual === "bless" || visual === "turn";
-    const hold = climb ? undefined : props[visual];
-    const lay =
-      visual === "lay" ||
-      (site === "entrance" &&
-        run.step.actor === "israelite" &&
-        (visual === "lamb" || visual === "goat"));
-    const sprinkling =
-      visual === "cleanse" || visual === "household" || visual === "people";
-    const reach = blessing
-      ? 2.28
-      : lay && visual === "lay"
-        ? 1.78
-        : visual === "confess" || lay
-          ? 0.85
-          : visual === "oil"
-            ? 1.54
-            : hold
-              ? 1.14
-              : 0;
-    const arms = hold ? 0.55 + 0.45 * action : action;
-    this.actor.body.rotation.y =
-      run.step.id === "clothe"
-        ? -0.66
-        : visual === "bless"
-          ? Math.PI * action
-          : site === "entrance" && (visual === "bull" || visual === "lots")
-            ? 0.55 * action
-            : 0;
-    this.actor.animate(
-      walk,
-      delta,
-      reach * arms,
-      blessing ? action * 0.94 : hold || reach ? -0.24 * arms : 0,
-      lay ? 0 : reach * arms,
-    );
-    if (climb) {
-      for (const { foot } of this.actor.joints.limbs) {
-        foot.position.y -= (foot.position.z * ramp.height) / ramp.run;
-        foot.rotation.x += this.marker.rotation.x;
-      }
-    }
-    this.flame = this.offerings.frame(run, this.actor, reduced);
-    for (const helper of this.assistants)
-      if (helper.body.visible)
-        helper.animate(0, delta, blessing ? action * 1.5 : 0);
-    if (run.step.id === "glory") {
-      this.bows.forEach((bow, i) =>
-        bow(run.waiting ? 0 : reduced ? 2.65 : run.elapsed - 1.25 - i * 0.16),
-      );
-    }
-    for (const beast of this.flock.values())
-      if (beast.root.visible) {
-        beast.animate(t, send && run.playing);
-        if (send) {
-          beast.root.position.z = z - 0.45;
-          beast.root.position.y =
-            relief(
-              this.root.position.x - z + 0.45,
-              this.root.position.z - 1.5,
-            ) - this.root.position.y;
-        } else beast.root.position.y = 0;
-      }
-    const pouring = visual === "wine" || run.step.id === "horns";
-    const tilt = pouring || visual === "blood";
-    const angle = tilt ? action * (1 - smoothstep(run.elapsed, 4, 5)) : 0;
-    this.pour.visible = false;
-    this.gestures.group.visible = false;
-    if (hold && (visual === "wash" || sprinkling)) {
-      this.gestures.frame(this.actor, this.vessels.get(hold)!, run, reduced);
-    } else if (hold) {
-      const item = this.vessels.get(hold)!;
-      const height = 2.89 - 1.13 * Math.cos(reach * arms);
-      const depth = -0.135 - 1.17 * Math.sin(reach * arms);
-      item.position
-        .set(0, height, depth)
-        .applyAxisAngle(T.Object3D.DEFAULT_UP, this.actor.body.rotation.y);
-      item.position.z += z;
-      item.position.x += this.actor.body.position.x;
-      item.rotation.x = -1.04 * angle;
-      if (pouring && angle > 0.7) {
-        this.pour.visible = true;
-        this.pour.position.set(
-          0,
-          height - (visual === "wine" ? 0.72 : 1.22),
-          z + depth - (visual === "wine" ? 0.6 : 0.27),
-        );
-        this.pour.scale.y = visual === "wine" ? 2.1 : 1.94;
-        const mat = this.pour.material as T.MeshStandardMaterial;
-        mat.color.setHex(0x852d21);
-      }
-    }
-    const cloud = visual === "cloud",
-      smoke =
-        cloud ||
-        ["entry", "smoke", "household", "people"].includes(visual) ||
-        ((visual === "fire" || climb) && this.flame > 0.6);
-    this.cloud.group.visible = smoke && (!cloud || action > 0.25);
-    if (smoke) {
-      if (cloud) this.cloud.group.position.set(-7, 10.8, -34);
-      else if (site === "altar")
-        this.cloud.group.position.copy(this.offerings.group.position).y = 3.3;
-      else
-        this.cloud.group.position.set(0, 2.17, site === "ark" ? -2.48 : -1.43);
-      this.cloud.update(t, cloud);
-    }
-    this.objects["bread-of-the-presence"].visible = !(
-      site === "table" &&
-      visual === "bread" &&
-      action < 0.67
-    );
-    this.placeCamera(run, bounds);
+    this.easing = Math.min(1, this.easing + (reduced ? 1 : dt / 1.7));
+    this.place(run, scene, t, bounds);
   }
-  private placeCamera(run: Run, bounds?: FrameBounds) {
-    const glory = run.step.id === "glory";
-    const [, , , cx, cy, cz, tx, ty, tz] = shot(run);
+  private place(run: Run, { shot }: Scene, t: number, bounds?: FrameBounds) {
     const c = this.camera;
-
-    const angle = run.indoor ? clamp(this.yaw, -0.09, 0.09) : this.yaw;
-    const zoom = run.indoor ? Math.min(1, this.zoom) : this.zoom;
-    // Show the animal in profile and keep the washing hands clear of the sleeves.
-    const profile = beasts[run.step.visual] && run.step.site === "entrance";
-    const side = profile ? -2.55 : beasts[run.step.visual] ? -cx : cx;
-    const depth = profile
-      ? 7.85
-      : run.step.site === "basin"
-        ? -1.55
-        : run.step.site === "ark"
-          ? 0.28
-          : cz;
-    const offset = new T.Vector3(side, 0, depth).applyAxisAngle(
-      T.Object3D.DEFAULT_UP,
-      angle,
-    );
-    c.position.set(offset.x * zoom, cy * zoom, offset.z * zoom);
-    if (run.indoor) {
-      c.position.x = clamp(c.position.x, -4.1, 4.1);
-      c.position.z = Math.min(c.position.z, cz);
+    const move = this.reduced.matches
+      ? 1
+      : smoothstep(t / run.duration, 0, 0.92);
+    const end = shot.to ?? shot.from;
+    const target = this.focus
+      .fromArray(shot.from[1])
+      .lerp(new V().fromArray(end[1]), move);
+    const eye = new V()
+      .fromArray(shot.from[0])
+      .lerp(new V().fromArray(end[0]), move);
+    if (this.easing < 1) {
+      const k = smoothstep(this.easing, 0, 1);
+      eye.lerpVectors(this.held, eye.clone(), k);
+      target.lerpVectors(this.heldFocus, target.clone(), k);
     }
-    if (run.step.visual === "send")
-      c.position.z += this.actor.body.position.z * 0.64;
-    const target = this.focus.set(
-      tx,
-      ty + (run.indoor ? 0.15 : 0),
-      tz + (run.waiting ? 0.65 * (1 - run.approach) : 0),
-    );
-    if (run.step.visual === "send") target.z += this.actor.body.position.z;
-    this.root.updateMatrixWorld();
-    this.root.localToWorld(c.position);
-    this.root.localToWorld(target);
+    // Orbit the subject, keeping the lens over the ground and in the room.
+    const arm = eye.sub(target);
+    const s = new T.Spherical().setFromVector3(arm);
+    s.theta += this.yaw;
+    s.phi = clamp(s.phi - this.lift, 0.35, 1.5);
+    s.radius *= this.zoom;
+    eye.setFromSpherical(s).add(target);
+    if (run.indoor) {
+      const west = run.step.site === "ark" ? -39.2 : -29.3,
+        east = run.step.site === "ark" ? -30.7 : -10.8;
+      eye.set(
+        clamp(eye.x, west, east),
+        clamp(eye.y, 0.8, 9),
+        clamp(eye.z, -4.2, 4.2),
+      );
+    }
+    c.position.copy(eye);
+    c.up.set(0, 1, 0);
     c.lookAt(target);
-    const fov = run.indoor ? 59 : run.step.site === "gate" ? 54 : 44;
     // Compose inside the unobstructed part of the screen. Render beyond
     // it so that the scenery still fills the space behind the controls.
     const { top, bottom } = bounds ?? { top: 0, bottom: innerHeight };
     const height = Math.max(1, bottom - top);
     const aspect = innerWidth / height;
-    c.fov = clamp(fov / Math.min(1, aspect * (glory ? 0.85 : 0.95)), fov, 111);
+    const fov = shot.fov ?? 42;
+    const wide = 1.45;
+    c.fov = clamp(
+      T.MathUtils.radToDeg(
+        2 *
+          Math.atan(
+            Math.tan(T.MathUtils.degToRad(fov / 2)) *
+              Math.max(1, wide / aspect),
+          ),
+      ),
+      fov,
+      100,
+    );
     c.setViewOffset(innerWidth, height, 0, -top, innerWidth, innerHeight);
     c.updateMatrixWorld();
   }
 }
+
+function heap() {
+  const g = new T.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2);
+  const p = g.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  const c = new T.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const n =
+      Math.sin(x * 9 + 2 * z) * Math.sin(z * 11) +
+      0.5 * Math.sin(x * 23 + y * 9);
+    p.setXYZ(
+      i,
+      x * (0.72 + 0.05 * n),
+      y ** 1.25 * 0.36 + 0.012 * n,
+      z * (0.62 + 0.05 * n),
+    );
+    c.setHex(0x8a837b).multiplyScalar(0.72 + 0.2 * n + 0.2 * y);
+    c.toArray(colors, i * 3);
+  }
+  g.setAttribute("color", new T.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  const mesh = new T.Mesh(
+    g,
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }),
+  );
+  mesh.castShadow = mesh.receiveShadow = true;
+  return mesh;
+}
+export const altarFire = new V(altarX, woodTop - 0.12, 0);

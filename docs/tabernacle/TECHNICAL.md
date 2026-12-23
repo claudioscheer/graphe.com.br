@@ -42,16 +42,21 @@ The [Three.js rendering guide](https://threejs.org/manual/pages/webgpurenderer) 
 | Module     | Owns                                                           | Independent test                                              |
 | ---------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
 | Catalog    | Object IDs, cubits, evidence, alternative designs, asset links | Reject missing evidence or dimensions of unknown origin       |
-| World      | Coordinate transforms, structures, terrain, collision, zones   | Check cardinal directions, gate width and relative placements |
-| Simulation | Role, duty, scenario, prerequisites and ceremony step          | Replay permitted and denied transitions without a GPU         |
-| Input      | Keyboard, pointer, touch and focus                             | Opening a dialog stops walking and clears held keys           |
-| Camera     | Pan, orbit, zoom and framing a destination               | Camera movement preserves the participant’s route                            |
+| World      | Coordinate transforms, structures, terrain, rooms              | Check cardinal directions, gate width and relative placements |
+| Figures    | Sculpted people and animals, cloth, gait and hands             | Play every step without a GPU and check ground contact        |
+| Ceremonies | Steps, choreography, effects and labels                        | Pause, replay and seek to the same pose                       |
+| Input      | Pointer, wheel, touchpad, touch, keyboard and focus            | A jittery press is still a click                              |
+| Camera     | Orbit outside, looking around inside, flights through curtains | No gesture crosses a wall or a curtain                        |
 | Rendering  | WebGPU, TSL materials, animation and resource disposal         | Compare fixed day, night and study views                      |
 | Interface  | Native controls, history, translations, storage and audio      | Swap locales mid-step with the same scene instance            |
 
-Keep one authoritative session in memory. Use stable object and step IDs independent of language. Store versioned preferences in localStorage. Validate restored values and reapply access checks. Use history.pushState for same-origin language changes and handle popstate. Do not construct a second GPU scene when translations change.
+Keep one authoritative session in memory. Use stable object and step IDs independent of language. Store versioned preferences in localStorage. Validate restored values. Use history.pushState for same-origin language changes and handle popstate. Do not construct a second GPU scene when translations change.
 
-Advance routes and camera motion with elapsed time capped at 100 ms. Schedule frames against the display timeline at 30 FPS during movement and 15 FPS when idle. Redraw still inspections on demand. Suspend drawing and clear held keys on document hide. Resume without jumping time or replaying actions. Keep ceremony progression separate from sky time and environmental animation.
+Advance routes and camera motion with elapsed time capped at 100 ms. Schedule frames against the display timeline at 30 FPS during movement and 15 FPS when idle. Redraw still inspections on demand. Suspend drawing on document hide. Resume without jumping time or replaying actions. Keep ceremony progression separate from sky time and environmental animation.
+
+## Figures
+
+`people.ts` and `beasts.ts` describe each body as blended shapes. The build turns them into skinned meshes and packs them in a separate file that loads on demand. `person.ts` places feet and hands with two-bone inverse kinematics and derives the gait from the distance walked. `skirt.ts` drapes each robe over the moving legs. Every pose follows from the lesson clock, so a pause, a replay or a shared link shows the same moment. No motion capture or third-party model is involved.
 
 ## Cost controls
 

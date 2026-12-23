@@ -4,8 +4,9 @@ import { garmentTitle, studies } from "./.emit/vestments.js";
 import { meters } from "./.emit/text.js";
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { Scene, PerspectiveCamera, Vector3 } from "three/webgpu";
-import { Movement } from "./.emit/movement.js";
+import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import { Explorer } from "./.emit/explore.js";
+import { stones } from "./.emit/stones.js";
 import { ids, catalog, routes, ui } from "./.emit/text.js";
 import { chromium } from "playwright";
 
@@ -129,8 +130,8 @@ try {
   assert.equal(await button(p, "night").getAttribute("aria-pressed"), "true");
   await p.waitForSelector('#pins [data-action="east-gate"]:visible');
   const site = sites.find(s => s.id === "ephraim");
-  const projection = new PerspectiveCamera(45, 980 / 620, 0.06, 1400);
-  new Movement(new Scene(), projection);
+  const projection = new PerspectiveCamera(44, 980 / 620, 0.06, 1400);
+  new Explorer(projection);
   const pt = new Vector3(site.x, 2, site.z).project(projection);
   const x = (1 + pt.x) * 490,
     y = (1 - pt.y) * 310;
@@ -159,16 +160,29 @@ try {
   await p.mouse.up();
   await p.waitForFunction(
     x =>
-      document
-        .querySelector('#pins [data-action="east-gate"]')
-        .getBoundingClientRect().x <
-      x - 20,
+      Math.abs(
+        document
+          .querySelector('#pins [data-action="east-gate"]')
+          .getBoundingClientRect().x - x,
+      ) > 20,
     beforeDrag.x,
+  );
+  // Two fingers sideways on a touchpad also turn the view.
+  const turned = await marker.boundingBox();
+  for (let i = 0; i < 6; i++) await p.mouse.wheel(24, 2);
+  await p.waitForFunction(
+    x =>
+      Math.abs(
+        document
+          .querySelector('#pins [data-action="east-gate"]')
+          .getBoundingClientRect().x - x,
+      ) > 10,
+    turned.x,
   );
   assert.equal(
     await p
       .locator(
-        '[data-action="fly"],[data-action="first"],[data-action="third"],[data-action="drag-move"]',
+        '#touch,#roles,[data-action="roles"],[data-action="center"],[data-action="participate"]',
       )
       .count(),
     0,
@@ -188,13 +202,6 @@ try {
     catalog["east-gate"].name.es,
   );
   await p.keyboard.press("Escape");
-  await p.keyboard.press("c");
-  await p.keyboard.down("w");
-  await p.waitForTimeout(250);
-  await p.keyboard.up("w");
-  await p.keyboard.press("Space");
-  await p.waitForSelector("aside h2");
-  await p.keyboard.press("Escape");
   for (const id of ids) {
     await click("objects");
     await click(id, "#popup");
@@ -213,35 +220,31 @@ try {
   // The study views and inspection links keep the walk separate from
   // cutaways, including after a language change and browser navigation.
   const visit = async place => {
-    await click("places");
-    await click(place, "#popup");
+    if (await button(p, place, "#rooms").count()) await click(place, "#rooms");
+    else {
+      if (await button(p, "return").count()) await click("return");
+      await click("study");
+      await click(place, "#popup");
+    }
     assert.equal(new URL(p.url()).searchParams.get("place"), place);
   };
   await visit("holy-place");
   assert((await p.locator("#notice").innerText()).includes(ui.priests.es));
   const lamp = button(p, "lampstand", "#pins");
   const firstPosition = await lamp.boundingBox();
-  const bearing = await p.locator("#compass").innerText();
   const mx0 = firstPosition.x + 22,
     my0 = firstPosition.y + 22;
   const lampX = async () => (await lamp.boundingBox()).x;
   await p.mouse.move(mx0, my0);
   await p.mouse.down();
-  await p.mouse.move(mx0 - 70, my0, { steps: 4 });
+  await p.mouse.move(mx0 + 70, my0, { steps: 4 });
   await p.mouse.up();
   await p.waitForTimeout(160);
   assert(
-    (await lampX()) < firstPosition.x - 48,
-    "Left drag must move the lamp left indoors",
+    (await lampX()) > firstPosition.x + 20,
+    "The view follows the drag indoors",
   );
-  assert(await p.locator("aside").isHidden());
-  assert.equal(await p.locator("#compass").innerText(), bearing);
-  await p.mouse.move(470, 340);
-  await p.mouse.down({ button: "right" });
-  await p.mouse.move(540, 340, { steps: 3 });
-  await p.mouse.up({ button: "right" });
-  await p.waitForTimeout(150);
-  assert.notEqual(await p.locator("#compass").innerText(), bearing);
+  assert(await p.locator("aside").isHidden(), "A drag opens nothing");
   await visit("holy-place");
   await p.waitForTimeout(150);
   // Stationary jitter should still count as one click.
@@ -282,25 +285,27 @@ try {
     base + routes.pt + "?place=holy-place&object=lampstand",
   );
   await click("close");
-  assert.equal(
-    await button(p, "places").getAttribute("aria-label"),
-    ui["holy-place"].pt,
-  );
+  const inRoom = async place =>
+    assert.equal(
+      await button(p, place, "#rooms").getAttribute("aria-pressed"),
+      "true",
+    );
+  await inRoom("holy-place");
   await p.setViewportSize({ width: 1920, height: 1080 });
   const title = await p.locator("#brand").boundingBox();
-  const roleButton = await button(p, "roles").boundingBox();
-  assert(
-    roleButton.y - (title.y + title.height) >= 15,
-    "Space beneath the title",
-  );
+  const roomBar = await p.locator("#rooms").boundingBox();
+  const footer = await p.locator("footer .browse").boundingBox();
+  assert(title.y + title.height < roomBar.y);
+  assert(footer.x + footer.width < roomBar.x, "Nothing covers the room bar");
   await p.setViewportSize({ width: 980, height: 620 });
-  await click("places");
+  await click("study");
   await click("light");
-  await click("places");
+  await click("study");
   assert.equal(await button(p, "light").getAttribute("aria-pressed"), "true");
-  await click("most-holy-place", "#popup");
+  await click("dismiss");
+  await visit("most-holy-place");
   assert((await p.locator("#notice").innerText()).includes(ui.veilAccess.pt));
-  await p.keyboard.press("Space");
+  await click("ark-of-the-covenant", "#pins");
   assert.equal(
     await p.locator("aside h2").innerText(),
     catalog["ark-of-the-covenant"].name.pt,
@@ -328,10 +333,7 @@ try {
   await click("language");
   await click("es");
   await p.keyboard.press("Escape");
-  assert.equal(
-    await button(p, "places").getAttribute("aria-label"),
-    ui["most-holy-place"].es,
-  );
+  await inRoom("most-holy-place");
   for (const section of ["longitudinal", "transverse", "layers"]) {
     await visit(section);
     assert(
@@ -347,68 +349,30 @@ try {
   }
   await p.keyboard.press("Escape");
   console.log("Interior, ark, section picking, lighting and coverings passed");
-  const readNotice = async () => p.locator("#notice").innerText();
-  const pickRole = async (role, occasion) => {
-    await p.keyboard.press("r");
-    await click("as-" + role, "#popup");
-    if (occasion) await p.locator("#occasion").selectOption(occasion);
-    await p.keyboard.press("Escape");
-  };
-  const roleURL = () => new URL(p.url()).searchParams;
-  await pickRole("priest");
-  assert.equal(roleURL().get("role"), "priest");
-  assert.equal(roleURL().get("place"), "most-holy-place");
-  await click("places");
-  await click("holy-place", "#popup");
-  assert((await readNotice()).includes("30:17"));
-  await click("go-basin");
-  await button(p, "act-wash").waitFor();
-  // Aim at clear ground beyond the basin's four-cubit action radius.
-  const basinView = new Movement(new Scene(), projection);
-  basinView.station("basin");
-  for (let i = 0; i < 30; i++) basinView.update(1 / 30);
-  const ground = new Vector3(10, 0, -3).project(projection);
-  const gx = (1 + ground.x) * 490,
-    gy = (1 - ground.y) * 310;
-  await p.mouse.click(gx, gy);
-  await p.waitForTimeout(500);
-  assert(
-    await button(p, "act-wash").isVisible(),
-    "A single click leaves the visitor at the basin",
-  );
-  await p.mouse.dblclick(gx, gy);
-  await button(p, "go-basin").waitFor();
-  await click("go-basin");
-  await click("act-wash");
-  await click("holy-place", "#notice");
-  assert.equal(roleURL().get("place"), "holy-place");
-  await click("places");
-  await click("most-holy-place", "#popup");
-  await click("night");
-  assert.equal(roleURL().get("place"), "most-holy-place");
-  assert((await readNotice()).includes("16:2"));
-  await pickRole("high-priest", "atonement");
-  assert((await readNotice()).includes("16:4"));
-  assert(
-    await button(p, "act-bathe").isVisible(),
-    "The character stayed beside the basin while the camera explored",
-  );
-  await click("act-bathe");
-  await click("act-dress");
+  const query = () => new URL(p.url()).searchParams;
   await click("garments");
-  assert.equal(roleURL().get("garments"), "linen");
-  await click("wear-high-priest");
+  assert.equal(query().get("garments"), "high-priest");
   await p.locator(".garment-parts").waitFor();
-  // At full height the breastpiece lies just above center in the studio.
+  // Fully dressed, the breastpiece lies just above center in the studio.
   const sidePanel = await p.locator("aside").boundingBox();
-  await p.waitForFunction(() =>
-    document.querySelector("#metrics").textContent.startsWith("0 FPS"),
-  );
+  await p.waitForTimeout(500);
   await p.mouse.move(sidePanel.x / 2, sidePanel.height * 0.38);
   await p.locator("#hover").getByText(studies.breastpiece.title.es).waitFor();
   await p.mouse.click(sidePanel.x / 2, sidePanel.height * 0.38);
   await p.waitForURL(/detail=breastpiece/);
-  assert.equal(roleURL().get("detail"), "breastpiece");
+  assert.equal(query().get("detail"), "breastpiece");
+  assert.equal(await p.locator(".stones button").count(), 12);
+  // Reuben is at the top right, as Hebrew is read.
+  const first = await button(p, "stone-0").boundingBox();
+  const third = await button(p, "stone-2").boundingBox();
+  assert(first.x > third.x && Math.abs(first.y - third.y) < 2);
+  await click("stone-3");
+  assert.equal(query().get("stone"), "4");
+  assert((await p.locator("aside").innerText()).includes(stones[3].story.es));
+  await click("next-stone");
+  assert((await p.locator("aside").innerText()).includes(stones[4].story.es));
+  await click("detail-breastpiece");
+  assert(!query().has("stone"));
   for (const language of ["pt", "es", "en"]) {
     await click("language");
     await click(language);
@@ -421,38 +385,14 @@ try {
         studies.breastpiece.text[language],
       ),
     );
-    assert.equal(roleURL().get("detail"), "breastpiece");
-    assert.equal(roleURL().get("role"), "high-priest");
+    assert.equal(query().get("detail"), "breastpiece");
   }
   await p.keyboard.press("Escape");
-  assert(!roleURL().has("garments"));
-  await click("garments");
-  assert.equal(
-    roleURL().get("garments"),
-    "linen",
-    "Inspection must preserve the prepared role",
-  );
-  await click("close");
-  await click("go-entrance");
-  await click("act-incense");
-  await click("holy-place", "#notice");
-  await click("most-holy-place", "#notice");
-  assert.equal(roleURL().get("place"), "most-holy-place");
-  await click("language");
-  await click("pt");
-  assert.equal(roleURL().get("role"), "high-priest");
-  assert((await readNotice()).includes("incenso"));
-  await p.reload();
-  await p.waitForSelector("#roles button");
-  assert.equal(
-    roleURL().get("place"),
-    "most-holy-place",
-    "The link restores the camera only",
-  );
+  assert(!query().has("garments"));
   await p.goto(
     base +
       routes.en +
-      "?place=most-holy-place&object=ark-of-the-covenant&role=israelite",
+      "?place=most-holy-place&object=ark-of-the-covenant&role=israelite&participant=priest",
   );
   await p.waitForSelector("aside h2");
   assert.equal(
@@ -460,36 +400,19 @@ try {
     catalog["ark-of-the-covenant"].name.en,
   );
   await click("close");
-  assert.equal(roleURL().get("place"), "most-holy-place");
-  assert.equal(roleURL().get("role"), "israelite");
-  await click("as-observer", "#notice");
-  await visit("plan");
-  await pickRole("levite", "wrapping");
-  await p.keyboard.press("Escape");
-  assert((await readNotice()).includes("4:15"));
-  await click("scene-loads");
-  await click("go-load");
-  await click("act-accept");
-  assert((await readNotice()).includes("Assignment accepted"));
-  await click("language");
-  await click("es");
-  await pickRole("observer", "ordinary");
-  console.log(
-    "Role selector, relocation, washing, atonement, handoff, study and safe links passed",
-  );
-  await p.goto(base + routes.en + "?role=israelite");
+  assert.equal(query().get("place"), "most-holy-place");
+  assert(!query().has("role"), "Old role links still open the place");
+  await p.goto(base + routes.en);
   await click("ceremonies");
-  await p.locator("#assignment").selectOption("priest");
   await click("language");
   await click("es");
-  assert.equal(await p.locator("#assignment").inputValue(), "priest");
-  await click("participate");
-  assert.equal(roleURL().get("participant"), "priest");
-  assert.equal(roleURL().get("role"), "israelite");
+  await click("watch");
+  await p.locator("#people strong").first().waitFor();
+  assert(await p.locator("#people span").first().innerText());
   await click("leave");
+  assert.equal(await p.locator("#people > div").count(), 0);
   await click("ceremonies");
   await p.locator("#lesson").selectOption("atonement");
-  assert.equal(await p.locator("#assignment").inputValue(), "high-priest");
   await click("transcript");
   assert.equal(await p.locator("#reading li").count(), 14);
   await p.locator("#reading summary").click();
@@ -512,7 +435,7 @@ try {
     .locator(".service-info")
     .getByText("Dia da Expiação", { exact: true })
     .waitFor({ state: "visible" });
-  assert.equal(roleURL().get("step"), "bull");
+  assert.equal(query().get("step"), "bull");
   await click("read-lesson");
   assert.equal(await p.locator("#reading li").count(), 14);
   assert.equal(await p.locator("#reading li[aria-current]").count(), 1);
@@ -520,11 +443,12 @@ try {
   await click("previous-step");
   await p.waitForURL(/step=prepare/);
   await click("leave");
-  assert.equal(roleURL().get("role"), "israelite");
-  assert(!roleURL().has("ceremony"));
+  assert(!query().has("ceremony"));
   await p.goto(base + routes.es + "?ceremony=atonement&step=household");
   await p.waitForSelector(".service-card");
   assert((await p.locator(".byline").innerText()).includes("16:14"));
+  await click("step-3");
+  await p.waitForURL(/step=coals/);
   await click("restart-lesson");
   await p.waitForURL(/step=prepare/);
   await click("leave");
@@ -535,7 +459,7 @@ try {
   await p.locator("aside").getByText(studies.plate.text.es).waitFor();
   await button(p, "wear-priest").tap();
   await button(p, "detail-sash").tap();
-  assert.equal(roleURL().get("detail"), "sash");
+  assert.equal(query().get("detail"), "sash");
   assert(
     await p.locator("aside").evaluate(el => el.scrollWidth <= el.clientWidth),
   );
@@ -545,37 +469,20 @@ try {
   );
   await button(p, "ceremonies").tap();
   await p.locator("#lesson").selectOption("burnt");
-  await p.locator("#assignment").selectOption("israelite");
-  await button(p, "participate").tap();
+  await button(p, "watch").tap();
   await p.keyboard.press("ArrowRight");
-  assert.equal(roleURL().get("step"), "present");
-  await button(p, "do-step").tap();
-  await p
-    .locator('[data-action="do-step"][title="Presentar el novillo"]')
-    .waitFor();
-  await p.keyboard.press("Space");
-  await button(p, "next-step").tap();
   await p.waitForURL(/step=hand/);
   await button(p, "leave").tap();
   await p.goBack();
   await p.waitForSelector(".service-card");
-  assert.equal(roleURL().get("step"), "hand");
+  assert.equal(query().get("step"), "hand");
   await p.goForward();
   await p.waitForSelector("#ceremonies button");
-  console.log(
-    "Ceremonies, pause, study, step links, role isolation and guided participation passed",
-  );
+  console.log("Ceremonies, pause, study, step links and name labels passed");
   await button(p, "language").tap();
   await checkLanguageMenu();
   await p.keyboard.press("Escape");
-  await button(p, "roles").tap();
-  await button(p, "as-levite", "#popup").tap();
-  await p.locator("#family").selectOption("merari");
-  assert.equal(roleURL().get("family"), "merari");
-  await button(p, "as-observer", "#popup").tap();
-  await p.keyboard.press("Escape");
-  await button(p, "places").tap();
-  await button(p, "holy-place", "#popup").tap();
+  await button(p, "holy-place", "#rooms").tap();
   assert((await p.locator("#notice").innerText()).includes(ui.priests.es));
   await button(p, "objects").tap();
   await button(p, "bronze-altar", "#popup").tap();
