@@ -329,9 +329,14 @@ function ephod(map: T.Texture) {
       return girth.face(front ? x : -x, lerp(2.17, neck(x), v), front, 0.018);
     });
   }
-  // Woven band of the same work, wrapped once around the waist.
-  cloth.patch(90, 4, 11, 0.5, (u, v) =>
-    girth.at(2 * PI * u, 2.1 + 0.115 * v, 0.036 + 0.008 * sin(PI * v)),
+  // Woven band of the same work, wrapped once around the waist. It covers
+  // the seam between the panels above and the lower edge that follows the robe.
+  cloth.patch(90, 6, 11, 0.5, (u, v) =>
+    girth.at(
+      2 * PI * u,
+      2.055 + 0.15 * v,
+      0.034 + 0.018 * Math.pow(sin(PI * v), 0.5),
+    ),
   );
   // Shoulder pieces pass over the seam of the robe.
   for (const side of [-1, 1])
@@ -350,14 +355,155 @@ function ephod(map: T.Texture) {
   return cloth.mesh("ephod", 0.1, map);
 }
 
+// Find the points of a surface around a place without measuring them all.
+function neighbours(p: T.BufferAttribute | T.InterleavedBufferAttribute) {
+  const cell = 0.1;
+  const cells = new Map<number, number[]>();
+  const at = (n: number) => Math.floor(n / cell) + 64;
+  const key = (x: number, y: number, z: number) => x + 128 * (y + 128 * z);
+  for (let i = 0; i < p.count; i++) {
+    const k = key(at(p.getX(i)), at(p.getY(i)), at(p.getZ(i)));
+    const list = cells.get(k);
+    if (list) list.push(i);
+    else cells.set(k, [i]);
+  }
+  return (
+    x: number,
+    y: number,
+    z: number,
+    visit: (i: number, squared: number) => void,
+  ) => {
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
+        for (let c = -1; c <= 1; c++)
+          for (const i of cells.get(key(at(x) + a, at(y) + b, at(z) + c)) ?? [])
+            visit(
+              i,
+              (p.getX(i) - x) ** 2 +
+                (p.getY(i) - y) ** 2 +
+                (p.getZ(i) - z) ** 2,
+            );
+  };
+}
+
+// Give a garment the weights of the tunic beneath it, so that both bend as one
+// from the hips to the shoulders.
+function fitted(item: T.Mesh, tunic: T.BufferGeometry) {
+  const g = item.geometry;
+  const p = g.attributes.position,
+    q = tunic.attributes.position;
+  const { skinIndex, skinWeight } = tunic.attributes;
+  const index = new Uint16Array(p.count * 4),
+    weight = new Float32Array(p.count * 4);
+  // Bones 0 and 1 are the hips and the chest.
+  const chest = Float32Array.from({ length: q.count }, (_, k) => {
+    if (Math.abs(q.getX(k)) > 0.42 || q.getY(k) < 1.9) return -1;
+    let hips = 0,
+      upper = 0;
+    for (let j = 0; j < 4; j++)
+      if (skinIndex.getComponent(k, j) === 0)
+        hips += skinWeight.getComponent(k, j);
+      else upper += skinWeight.getComponent(k, j);
+    return upper / (hips + upper);
+  });
+  const around = neighbours(q);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    let sum = 0,
+      total = 0;
+    around(x, y, z, (k, d) => {
+      if (chest[k] < 0) return;
+      const w = Math.exp(-d * 700);
+      sum += w * chest[k];
+      total += w;
+    });
+    const w = total ? sum / total : y > 2.5 ? 1 : 0;
+    index.set([0, 1, 0, 0], i * 4);
+    weight.set([1 - w, w, 0, 0], i * 4);
+  }
+  g.setAttribute("skinIndex", new T.BufferAttribute(index, 4));
+  g.setAttribute("skinWeight", new T.BufferAttribute(weight, 4));
+  return item;
+}
+
+// A hem closes each short sleeve of the robe over the long linen sleeve.
+function sleeveHems(tunic: T.BufferGeometry) {
+  const parts = new Pieces();
+  const p = tunic.attributes.position;
+  const turns = 40,
+    at = 0.3;
+  for (const side of [-1, 1]) {
+    // Axis of the upper arm in the modelled pose, and two directions across.
+    const start = new T.Vector3(...shoulder);
+    start.x *= side;
+    const axis = new T.Vector3(side * sin(splay), -cos(splay), 0);
+    const across = new T.Vector3(cos(splay), side * sin(splay), 0);
+    const reach = new Float32Array(turns);
+    const d = new T.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      d.fromBufferAttribute(p, i).sub(start);
+      if (d.x * side < 0 || Math.abs(d.dot(axis) - at) > 0.035) continue;
+      const x = d.dot(across),
+        r = Math.hypot(x, d.z);
+      if (r > 0.2) continue;
+      const k = Math.round((Math.atan2(d.z, x) / (2 * PI) + 1) * turns) % turns;
+      for (const j of [k - 1, k, k + 1])
+        reach[(j + turns) % turns] = Math.max(reach[(j + turns) % turns], r);
+    }
+    parts.patch(
+      turns,
+      6,
+      6,
+      1,
+      (u, v) => {
+        const k = Math.round(u * turns) % turns;
+        const r =
+          (reach[k] + reach[(k + 1) % turns] + reach[(k + turns - 1) % turns]) /
+            3 +
+          0.002 +
+          0.011 * sin(v * PI) ** 0.5;
+        const a = 2 * PI * u;
+        const point = start
+          .clone()
+          .addScaledVector(axis, at + (v - 0.5) * 0.06)
+          .addScaledVector(across, r * cos(a));
+        return [point.x, point.y, point.z + r * sin(a)];
+      },
+      0x1b3260,
+    );
+  }
+  const mesh = parts.mesh("robe", 0, linenWeave);
+  // Copy the weights of the closest point of the sleeve.
+  const around = neighbours(p);
+  const q = mesh.geometry.attributes.position;
+  const index = new Uint16Array(q.count * 4),
+    weight = new Float32Array(q.count * 4);
+  const { skinIndex, skinWeight } = tunic.attributes;
+  for (let i = 0; i < q.count; i++) {
+    let best = Infinity,
+      near = 0;
+    around(q.getX(i), q.getY(i), q.getZ(i), (k, d) => {
+      if (d < best) [best, near] = [d, k];
+    });
+    for (let j = 0; j < 4; j++) {
+      index[i * 4 + j] = skinIndex.getComponent(near, j);
+      weight[i * 4 + j] = skinWeight.getComponent(near, j);
+    }
+  }
+  mesh.geometry.setAttribute("skinIndex", new T.BufferAttribute(index, 4));
+  mesh.geometry.setAttribute("skinWeight", new T.BufferAttribute(weight, 4));
+  return mesh;
+}
+
 // The lower edge of the ephod follows the robe beneath it.
 class Apron {
   readonly mesh: T.Mesh<T.BufferGeometry>;
   constructor(map: T.Texture) {
     const g = new T.PlaneGeometry(1, 1, 60, 6);
     const uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++)
-      uv.setXY(i, uv.getX(i) * 11, uv.getY(i) * 1.5);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 8, uv.getY(i));
     this.mesh = new T.Mesh(
       g,
       new T.MeshStandardMaterial({
@@ -376,14 +522,15 @@ class Apron {
     const at = new T.Vector3(),
       next = new T.Vector3();
     for (let i = 0; i < p.count; i++) {
-      const u = uv.getX(i) / 11,
-        v = uv.getY(i) / 1.5;
+      const u = uv.getX(i) / 8,
+        v = uv.getY(i);
       person.skirts[1].sample(u, 1 - (1 - v) * 0.3, at);
       person.skirts[1].sample(u + 0.03, 1 - (1 - v) * 0.3, next);
       const x = next.z - at.z,
         z = at.x - next.x,
         d = Math.hypot(x, z) || 1;
-      p.setXYZ(i, at.x - (0.02 * x) / d, at.y, at.z - (0.02 * z) / d);
+      const off = lerp(0.02, 0.004, smoothstep(v, 0.72, 0.95));
+      p.setXYZ(i, at.x - (off * x) / d, at.y, at.z - (off * z) / d);
     }
     p.needsUpdate = true;
     this.mesh.geometry.computeVertexNormals();
@@ -637,7 +784,7 @@ function breastpiece(map: T.Texture) {
     metal.cord(0x2a55a8, 0.0085, [
       [side * e, chestY - e, corner - 0.008],
       [side * (e + 0.018), chestY - e - 0.045, corner + 0.005],
-      girth.face(side * (e + 0.03), 2.225, true, 0.05),
+      girth.face(side * (e - 0.01), 2.185, true, 0.03),
     ]);
   }
   group.add(
@@ -811,7 +958,7 @@ function dye(base: T.BufferGeometry, body: number, sleeve: number) {
         (shoulder[1] - p.getY(i)) * cos(splay);
       c.copy(a).lerp(
         b,
-        smoothstep(along, 0.07, 0.1) *
+        smoothstep(along, 0.29, 0.31) *
           smoothstep(Math.abs(p.getX(i)), 0.44, 0.48),
       );
       to[3 * i] = c.r * from.getX(i);
@@ -884,6 +1031,8 @@ export class Garments {
   private readonly heads = new Map<string, T.SkinnedMesh>();
   private parts = new Map<string, T.Object3D>();
   private tails?: Tails;
+  private vest?: T.SkinnedMesh;
+  private cuffs?: T.SkinnedMesh;
   private apron?: Apron;
   private hem?: Hem;
   private current?: Dress;
@@ -933,9 +1082,15 @@ export class Garments {
     this.current = outfit;
     for (const item of this.parts.values()) item.parent?.removeFromParent();
     this.parts.clear();
-    for (const mesh of [this.tails?.mesh, this.apron?.mesh, this.hem?.group])
+    for (const mesh of [
+      this.tails?.mesh,
+      this.apron?.mesh,
+      this.hem?.group,
+      this.vest,
+      this.cuffs,
+    ])
       mesh?.removeFromParent();
-    this.tails = this.apron = this.hem = undefined;
+    this.tails = this.apron = this.hem = this.vest = this.cuffs = undefined;
     for (const layer of layers) this.worn[layer] = 1;
     const style = styles[outfit];
     this.tunic.geometry = dye(
@@ -972,7 +1127,11 @@ export class Garments {
         this.person.body.add(this.tails.mesh);
       }
     }
-    for (const mesh of this.heads.values()) mesh.visible = false;
+    for (const mesh of this.heads.values()) {
+      mesh.visible = false;
+      // Undo a lift left over from the dressing sequence.
+      mesh.bindMatrix.identity();
+    }
     if (style.head) {
       const key = style.head + (style.headDye ?? ivory);
       if (!this.heads.has(key)) {
@@ -991,12 +1150,11 @@ export class Garments {
     }
     if (regal) {
       const weave = regalWeave();
-      this.parts.set(
-        "ephod",
-        this.attach(
-          "chest",
-          template("ephod", () => ephod(weave)),
-        ),
+      this.cuffs = this.person.wrap(
+        template("cuffs", () => sleeveHems(this.tunicBase)) as T.Mesh,
+      );
+      this.vest = this.person.wrap(
+        template("ephod", () => fitted(ephod(weave), this.tunicBase)) as T.Mesh,
       );
       this.parts.set("breastpiece", this.attach("chest", breastpiece(weave)));
       this.parts.set("plate", this.attach("head", template("plate", frontlet)));
@@ -1010,8 +1168,8 @@ export class Garments {
     return this.parts.get("breastpiece")?.getObjectByName("stone-" + i) as
       T.Mesh<T.BufferGeometry, T.MeshStandardMaterial> | undefined;
   }
-  part(name: string) {
-    return this.parts.get(name);
+  part(name: string): T.Object3D | undefined {
+    return name === "ephod" ? this.vest : this.parts.get(name);
   }
   // Lower each piece from above during the dressing sequence.
   private settleLayers() {
@@ -1030,10 +1188,19 @@ export class Garments {
       item.scale.setScalar(1 + 0.12 * e);
     };
     place(this.parts.get("sash"), worn.sash, 0, 0.35);
-    place(this.parts.get("ephod"), worn.ephod, 0.75);
+    // A skinned piece follows the bones, so shift it before they act on it.
+    const lift = (mesh: T.SkinnedMesh | undefined, k: number, rise: number) => {
+      if (!mesh) return;
+      mesh.visible = k > 0.001;
+      mesh.bindMatrix.makeTranslation(0, rise * (1 - smoothstep(k, 0, 1)), 0);
+    };
+    lift(this.vest, worn.ephod, 0.75);
     place(this.parts.get("breastpiece"), worn.breastpiece, 0, 0.55);
     place(this.parts.get("plate"), worn.plate, 0, 0.42);
     const robe = worn.robe > 0.5;
+    this.cuffs!.visible = robe;
+    // The sash girds the tunic. The robe then covers it (Lev 8:7).
+    if (robe) this.parts.get("sash")!.visible = false;
     const style = styles["high-priest"];
     this.tunic.geometry = dye(this.tunicBase, robe ? style.body : ivory, ivory);
     const over = this.person.skirts[1].mesh;
@@ -1045,11 +1212,7 @@ export class Garments {
     this.hem!.group.visible = worn.robe >= 0.999;
     this.apron!.mesh.visible = worn.ephod >= 0.98;
     for (const [key, mesh] of this.heads)
-      if (key.startsWith("turban")) {
-        mesh.visible = worn.turban > 0.001;
-        const e = 1 - smoothstep(worn.turban, 0, 1);
-        mesh.position.y = 0.6 * e;
-      }
+      if (key.startsWith("turban")) lift(mesh, worn.turban, 0.6);
   }
   follow(time: number, walk: number, wave: number) {
     this.settleLayers();

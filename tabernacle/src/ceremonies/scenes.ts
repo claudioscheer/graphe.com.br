@@ -552,135 +552,156 @@ function meal(s: Stage, run: Run, camp: boolean): Scene {
 
 // ------------------------------------------------------------------- basin
 
+// Hands and feet are washed "from" the basin (Ex 30:19), so a jug draws the
+// water. Each entry gives a time, the foot of the jug, its tilt, its turn
+// toward the other hand and the side of the hand that holds it.
+type JugKey = [number, number, number, number, number, number, number];
+const jugPath: JugKey[] = [
+  [0, 0.62, 1.32, -0.12, 0, 0, 1],
+  [0.55, 0.32, 2.12, -0.86, 0.1, 0, 1],
+  [1, 0.17, 1.5, -1.2, 0.5, 0, 1],
+  [1.4, 0.17, 1.5, -1.2, 0.5, 0, 1],
+  [2, 0.46, 2.3, -0.82, 0.2, 0.75, 1],
+  [2.3, 0.46, 2.3, -0.82, 0.98, 0.75, 1],
+  [3.2, 0.46, 2.3, -0.82, 1.02, 0.75, 1],
+  [3.7, 0, 2.12, -0.62, 0.1, 0, 0],
+  [4.2, -0.46, 2.3, -0.82, 0.2, -0.75, -1],
+  [4.5, -0.46, 2.3, -0.82, 0.98, -0.75, -1],
+  [5.4, -0.46, 2.3, -0.82, 1.02, -0.75, -1],
+  [6.2, -0.72, 0.98, -0.34, 0.2, -1.1, -1],
+  [6.5, -0.72, 0.98, -0.34, 0.98, -1.1, -1],
+  [7.6, -0.72, 0.98, -0.34, 1.02, -1.1, -1],
+  [8.3, 0, 1.75, -0.62, 0.1, 0, 0],
+  [9, 0.72, 0.98, -0.34, 0.2, 1.1, 1],
+  [9.3, 0.72, 0.98, -0.34, 0.98, 1.1, 1],
+  [10.4, 0.72, 0.98, -0.34, 1.02, 1.1, 1],
+  [11.2, 0.62, 1.32, -0.12, 0, 0, 1],
+];
+function jugAt(u: number) {
+  let i = 0;
+  while (i < jugPath.length - 2 && u > jugPath[i + 1][0]) i++;
+  const [a, b] = [jugPath[i], jugPath[i + 1]];
+  const k = smoothstep(u, a[0], b[0]);
+  const [, x, y, z, tilt, yaw, side] = a.map((n, j) => lerp(n, b[j], k));
+  return { at: v(x, y, z), turn: new T.Euler(-tilt, yaw, 0, "YXZ"), side };
+}
 function washing(s: Stage, run: Run): Scene {
   const man = lead(s, run, doing.washes);
   man.walk(
     [
-      [10.6, 1.5],
-      [6.66, 0],
+      [10.2, 1.3],
+      [6.94, 0],
     ],
     0,
-    1.9,
+    2.1,
     west,
   );
   const jug = s.prop("ewer");
-  const a = man.end - 0.2;
+  const a = man.end - 0.5;
   const water = 0x9fd0dc;
+  const handle = v(0, 0.43, 0.21);
   return {
     shot: {
       from: [
-        [9.6, 3.6, -6],
-        [6.3, 1.85, 0],
+        [5.3, 3.1, -7.2],
+        [6.5, 1.85, 0],
       ],
       to: [
-        [8.2, 3, -5.6],
-        [6.1, 1.75, 0],
+        [4.2, 2.6, -5.6],
+        [6.35, 1.65, 0],
       ],
       fov: 38,
     },
-    still: a + 1.9,
+    still: a + 2.8,
     update(t) {
       const u = t - a;
-      // Dip and rub the hands over the bowl.
-      const dip = pulse(u, 0.1, 0.8, 1.05, 1.5),
-        over = pulse(u, 0.05, 0.6, 3.2, 3.8);
-      const rub = pulse(u, 1.2, 1.6, 2.7, 3.1);
-      const phase = u * 7.5;
-      // Then take the jug and rinse each foot.
-      const take = smoothstep(u, 3.1, 4),
-        bend = pulse(u, 3.7, 4.6, 7.6, 8.4);
-      const foot = u < 6 ? 1 : -1;
+      const { at, turn, side } = jugAt(u);
+      const reach = pulse(u, 0.2, 1, 5.3, 6);
+      const low = pulse(u, 5.4, 6.2, 10.6, 11.4);
+      const first = pulse(u, 5.4, 6.1, 7.6, 8.1),
+        second = pulse(u, 8.2, 8.9, 10.7, 11.3);
+      const near = first > second ? -1 : 1;
       const pour =
-        pulse(u, 4.5, 4.8, 5.7, 5.95) + pulse(u, 6.25, 6.5, 7.4, 7.65);
+        pulse(u, 2.15, 2.4, 3.1, 3.3) +
+        pulse(u, 4.35, 4.6, 5.3, 5.5) +
+        pulse(u, 6.35, 6.6, 7.5, 7.7) +
+        pulse(u, 9.15, 9.4, 10.3, 10.5);
       const pose: Pose = {
-        look: blend(v(0, 2, -1.1), v(foot * 0.15, 0.1, -0.35), take * bend),
-        lean: 0.2 * over + 0.62 * bend,
-        crouch: 0.62 * bend,
+        look: blend(v(0, 2, -1.25), v(near * 0.17, 0.1, -0.6), low),
+        lean: 0.3 * reach + 0.42 * low,
+        crouch: 0.4 * low,
+        feet: [0.3 * first, 0.3 * second],
       };
-      const low = 2.03 - 0.17 * dip;
-      const left = v(
-          -0.115 - 0.05 * rub * Math.sin(phase),
-          low + 0.17 * rub,
-          -0.93 + 0.05 * rub * Math.cos(phase),
-        ),
-        right = v(
-          0.115 + 0.05 * rub * Math.sin(phase + 1),
-          low + 0.19 * rub,
-          -0.93 - 0.05 * rub * Math.cos(phase),
-        );
-      const w = over * (1 - take);
-      pose.left = {
-        at: left,
-        face: v(1, 0.5 - rub, 0).normalize(),
-        point: v(0.55, -0.55 * dip, -1).normalize(),
-        curl: 0.2 + 0.3 * rub,
-        weight: w,
+      // The hand on the handle follows every turn of the jug.
+      const grip = handle.clone().applyEuler(turn).add(at);
+      const holding = (hand: number): Hand => ({
+        at: grip.clone().add(v(hand * 0.055, 0.03, 0.13)),
+        face: v(-hand, -0.1, -0.1).normalize(),
+        point: v(-hand * 0.12, -0.18, -1).normalize(),
+        curl: 1.1,
+      });
+      // The other hand turns in the stream, palm up, then palm down.
+      const rub = Math.sin(u * 5.5);
+      const wetHand = (hand: number): Hand => ({
+        at: v(hand * 0.2 + 0.02 * rub, 2.12 + 0.02 * rub, -1.0),
+        face: v(-hand * 0.35 * rub, 1, 0.15).normalize(),
+        point: v(-hand * 0.75, 0.05, -0.75).normalize(),
+        curl: 0.3 + 0.2 * rub,
+      });
+      // While the feet are washed it gathers the robe at the thigh.
+      const gather = (hand: number): Hand => ({
+        at: v(hand * 0.5, 1.5, -0.36),
+        face: v(-hand * 0.6, 0, 0.6).normalize(),
+        point: v(-hand * 0.1, -1, -0.3).normalize(),
+        curl: 0.8,
+      });
+      const mix = (p: Hand, q: Hand, k: number): Hand => ({
+        at: p.at.clone().lerp(q.at, k),
+        face: p.face!.clone().lerp(q.face!, k),
+        point: p.point!.clone().lerp(q.point!, k),
+        curl: lerp(p.curl!, q.curl!, k),
+        weight: 1,
+      });
+      const arm = (hand: number) => {
+        // The free hand settles once the jug has moved to the other side.
+        const held = smoothstep(side * hand, -0.35, 0.05);
+        const free = mix(wetHand(hand), gather(hand), low);
+        const out = mix(free, holding(hand), held);
+        out.weight = hand > 0 ? 1 : pulse(u, 0.9, 1.9, 10.4, 11.2);
+        return out;
       };
-      pose.right = {
-        at: right,
-        face: v(-1, -0.2 + 0.4 * rub, 0).normalize(),
-        point: v(-0.55, -0.55 * dip, -1).normalize(),
-        curl: 0.2 + 0.3 * rub,
-        weight: w,
-      };
-      const stand = v(0.62, 1.2, -0.86);
-      const hold = v(foot * 0.1 + 0.27, 1.2, -0.62);
-      const place = stand.lerp(hold, bend);
-      if (take > 0) {
-        pose.right = {
-          ...fist(1, place.clone().add(v(0.02, 0.35, 0.24))),
-          weight: take,
-        };
-        pose.left = {
-          at: v(
-            foot * 0.1 - 0.1,
-            0.66 + 0.035 * Math.sin(u * 8),
-            -0.36 + 0.05 * Math.cos(u * 8),
-          ),
-          face: v(0.2, -1, 0).normalize(),
-          point: v(0.25, -0.7, -0.6).normalize(),
-          curl: 0.4,
-          weight: smoothstep(u, 4.1, 4.9) * bend,
-        };
-      }
+      pose.left = arm(-1);
+      pose.right = arm(1);
       man.pose(pose, t);
-      jug.visible = take > 0.02;
-      const tilt = 0.18 + 0.78 * pour;
-      s.hold(jug, man, place);
-      jug.rotation.set(-tilt * take, 0, 0);
-      const world = (p: T.Vector3) => man.world(p);
+      s.hold(jug, man, at);
+      jug.rotation.set(turn.x, man.step.heading + turn.y, 0);
       if (pour > 0.05) {
-        const lip = world(spout.clone().applyEuler(jug.rotation).add(place));
+        const lip = man.world(spout.clone().applyEuler(turn).add(at));
+        const palm = man.person.grip(side > 0 ? 0 : 1, 0.05, 0.12, v(0, 0, 0));
+        const target = low > 0.5 ? v(near * 0.205, 0.12, -0.5) : palm;
         s.effects.stream(
           lip,
-          world(v(foot * 0.165, 0.16, -0.24)),
-          v(-0.03, 0.05, 0),
+          man.world(target.clone()),
+          v(-0.02, 0.04, 0),
           water,
           pour,
           t,
         );
       }
-      s.effects.puddle.visible = u > 4.7;
-      s.effects.puddle.position.copy(world(v(0, 0.012, -0.3)));
-      s.effects.puddle.scale.setScalar(0.62 * smoothstep(u, 4.6, 7.4));
-      // Drops fall from the wet hands back into the basin.
+      s.effects.puddle.visible = u > 6.6;
+      s.effects.puddle.position.copy(man.world(v(0, 0.012, -0.48)));
+      s.effects.puddle.scale.setScalar(0.46 * smoothstep(u, 6.5, 9.8));
+      // Water runs off the hands back into the basin.
+      const wet = pulse(u, 2.4, 2.6, 3.5, 4.1) + pulse(u, 4.6, 4.8, 5.5, 5.9);
+      const drip = man.person.grip(u < 4.2 ? 0 : 1, -0.02, 0.12, v(0, 0, 0));
       for (let i = 0; i < 26; i++) {
         const c = (u * 1.7 + i / 13) % 1;
-        const from = i % 2 ? left : right;
         const p = v(
-          from.x + 0.05 * Math.sin(i * 5),
-          lerp(from.y - 0.05, 1.96, c * c),
-          from.z - 0.2 - 0.12 * ((i * 0.37) % 1),
+          drip.x + 0.06 * Math.sin(i * 5),
+          lerp(drip.y, 1.96, c * c),
+          Math.min(-1.0, drip.z + 0.07 * Math.cos(i * 3)),
         );
-        s.effects.bead(
-          world(p),
-          0.0125 *
-            w *
-            smoothstep(u, 1.05, 1.4) *
-            (1 - 0.8 * smoothstep(u, 2.8, 3.6)),
-          water,
-          1.8,
-        );
+        s.effects.bead(man.world(p), 0.0125 * wet, water, 1.8);
       }
     },
   };

@@ -101,6 +101,16 @@ export class Sculpture {
       return g < 1e-9 ? -Math.min(rx, ry, rz) : (k * (k - 1)) / g;
     });
   }
+  // Any other signed distance, for forms such as a foot or a clean cut.
+  shape(
+    bone: string,
+    color: number,
+    distance: Part["distance"],
+    blend = 0.02,
+    carve = false,
+  ) {
+    this.add(bone, color, blend, carve, distance);
+  }
   // Small offsets of the finished surface, such as fleece or folds.
   ripple(offset: (x: number, y: number, z: number) => number) {
     this.ripples.push(offset);

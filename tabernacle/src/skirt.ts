@@ -41,8 +41,8 @@ export class Skirt {
     for (let r = 0; r <= rows; r++)
       for (let c = 0; c <= cols; c++) {
         const i = r * (cols + 1) + c;
-        uv[2 * i] = (c / cols) * 7;
-        uv[2 * i + 1] = (r / rows) * 4;
+        uv[2 * i] = (c / cols) * 12;
+        uv[2 * i + 1] = (r / rows) * 8;
         if (r < rows && c < cols)
           index.push(i, i + cols + 1, i + 1, i + 1, i + cols + 1, i + cols + 2);
       }
@@ -90,19 +90,34 @@ export class Skirt {
       if (d < 1.1) return target.lerpVectors(leg[0], leg[1], (d - 0.22) / 0.88);
       return target.lerpVectors(leg[1], leg[2], (d - 1.1) / 0.87);
     };
+    // Cloth bridges the angle of the knee.
+    const rounded = (leg: T.Vector3[], f: number, target: T.Vector3) => {
+      const e = Math.min(0.17, f, Math.max(0, 1 - f));
+      spot(leg, clamp(f, 0, 1), target).multiplyScalar(2);
+      target.add(spot(leg, clamp(f - e, 0, 1), out));
+      return target
+        .add(spot(leg, clamp(f + e, 0, 1), out))
+        .multiplyScalar(0.25);
+    };
+    const feet = new V().addVectors(legs[0][2], legs[1][2]).multiplyScalar(0.5);
+    const hang = 0.85 * smoothstep(waist.y - feet.y, 1.25, 1.65);
     const above = new V(),
       below = new V();
     const mid = (f: number, target: T.Vector3) => {
       const g = clamp(f, 0, 1);
       spot(legs[0], g, target);
       spot(legs[1], g, out);
-      return target.add(out).multiplyScalar(0.5);
+      target.add(out).multiplyScalar(0.5);
+      // Upright, the cloth hangs from the waist and the knees push into it.
+      target.x = lerp(target.x, lerp(waist.x, feet.x, g), hang);
+      target.z = lerp(target.z, lerp(waist.z, feet.z, g), hang);
+      return target;
     };
     for (let r = 0; r <= rows; r++) {
       const f = (r / rows) * length;
-      spot(legs[0], f, left);
-      spot(legs[1], f, right);
-      middle.addVectors(left, right).multiplyScalar(0.5);
+      rounded(legs[0], f, left);
+      rounded(legs[1], f, right);
+      mid(f, middle);
       // Round the bend at the knee and the hip.
       mid(f - 0.16, above);
       mid(f + 0.16, below);
@@ -116,15 +131,28 @@ export class Skirt {
       front.crossVectors(along, side).normalize();
       const swing = this.trail[r];
       const follow = this.fresh ? 1 : 1 - Math.exp(-dt * lerp(30, 9, f));
-      out.subVectors(right, left).multiplyScalar(0.5);
-      swing.lerp(point.set(out.dot(side), out.dot(front), middle.z), follow);
-      const spread = swing.x,
-        stride = lerp(out.dot(front), swing.y, 0.55);
+      left.sub(middle);
+      right.sub(middle);
+      swing.lerp(
+        point.set(left.dot(front), right.dot(front), middle.z),
+        follow,
+      );
+      const x1 = left.dot(side),
+        x2 = right.dot(side);
+      // Below a raised knee the cloth falls straight instead of folding back.
+      const fall = hang * smoothstep(f, 0.5, 0.62) * (1 - 0.45 * f);
+      const drape = (leg: T.Vector3[], z: number) =>
+        Math.min(z, lerp(z, 0.9 * (leg[1].z - middle.z), fall));
+      const z1 = drape(legs[0], lerp(left.dot(front), swing.x, 0.55)),
+        z2 = drape(legs[1], lerp(right.dot(front), swing.y, 0.55));
+      const stride = (z1 - z2) / 2;
       const lag = clamp((swing.z - middle.z) * 0.8, -0.16, 0.16) * f;
       const drop = smoothstep(f, 0, 1);
-      const rx = lerp(0.362, 0.475, drop) + ease,
-        rz = lerp(0.285, 0.41, drop) + ease;
-      const leg = lerp(0.17, 0.155, drop) + ease;
+      // An outer robe starts close to the waist, beneath the band.
+      const loose = ease * lerp(0.25, 1, smoothstep(f, 0, 0.16));
+      const rx = lerp(0.36, 0.475, drop) + loose,
+        rz = lerp(0.282, 0.4, drop) + loose;
+      const leg = lerp(0.17, 0.155, drop) + loose;
       const amp = (0.009 + 0.05 * drop) * smoothstep(f, 0, 0.12);
       const breeze = 0.012 * drop * Math.sin(time * 1.3 + this.seed);
       for (let c = 0; c <= cols; c++) {
@@ -134,8 +162,8 @@ export class Skirt {
         // Support distances of the two shins and of the hanging ellipse.
         const e = Math.hypot(rx * nx, rz * nz);
         const s0 = e;
-        const s1 = -spread * nx - stride * nz + leg;
-        const s2 = spread * nx + stride * nz + leg;
+        const s1 = x1 * nx + z1 * nz + leg;
+        const s2 = x2 * nx + z2 * nz + leg;
         const k = 16,
           top = Math.max(s0, s1, s2);
         const w0 = Math.exp((s0 - top) * k),
@@ -144,13 +172,13 @@ export class Skirt {
         const w = w0 + w1 + w2;
         let x =
           (w0 * ((rx * rx * nx) / e) +
-            w1 * (-spread + leg * nx) +
-            w2 * (spread + leg * nx)) /
+            w1 * (x1 + leg * nx) +
+            w2 * (x2 + leg * nx)) /
           w;
         let z =
           (w0 * ((rz * rz * nz) / e) +
-            w1 * (-stride + leg * nz) +
-            w2 * (stride + leg * nz)) /
+            w1 * (z1 + leg * nz) +
+            w2 * (z2 + leg * nz)) /
           w;
         const taut =
           1 - 0.75 * ((w1 + w2) / w) * smoothstep(Math.abs(stride), 0.05, 0.4);

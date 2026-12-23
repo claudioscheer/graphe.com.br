@@ -11,7 +11,7 @@ import {
   type Face,
 } from "./rig.js";
 
-const { smoothstep, lerp } = T.MathUtils;
+const { smoothstep, lerp, clamp } = T.MathUtils;
 const bones = person.map(([name]) => name);
 const skin = 0xa8683f;
 
@@ -73,265 +73,235 @@ const looks: Record<Face, Look> = {
   },
 };
 
+// Facial proportions: the eyes sit halfway up the skull, one eye apart, with
+// the base of the nose and the mouth at the lower thirds of the face.
 function head(face: Face) {
   const look = looks[face];
   const s = new Sculpture(bones);
   const w = look.width;
-  const hair = look.hair;
   const at = (x: number, y: number, z: number): Vec => [x * w, y, z];
   const c = look.skin;
-  s.cone("chest", c, at(0, 2.9, 0.035), at(0, 2.98, 0.035), 0.15, 0.13, 0.06);
-  s.cone("head", c, at(0, 3.08, 0.03), at(0, 3.36, 0.02), 0.115, 0.115, 0.06);
-  s.oval("head", c, at(0, 3.565, 0.02), [0.178 * w, 0.195, 0.222], 0.06);
-  s.oval("head", c, at(0, 3.45, -0.06), [0.142 * w, 0.2, 0.155], 0.07);
-  s.oval("head", c, at(0, 3.315, -0.115), [0.082 * w, 0.055, 0.08], 0.09);
-  s.oval("head", c, at(0, 3.6, -0.13), [0.12 * w, 0.075, 0.07], 0.06);
+  const cone = (a: Vec, b: Vec, ra: number, rb: number, blend: number) =>
+    s.cone("head", c, a, b, ra, rb, blend);
+  const oval = (p: Vec, r: Vec, blend: number, turn?: Vec, carve?: boolean) =>
+    s.oval("head", c, p, r, blend, turn, carve);
+  s.cone("chest", c, at(0, 2.9, 0.035), at(0, 3, 0.035), 0.16, 0.14, 0.06);
+  cone(at(0, 3.08, 0.035), at(0, 3.4, 0.03), 0.128, 0.122, 0.06);
+  oval(at(0, 3.572, 0.025), [0.178 * w, 0.198, 0.222], 0.06);
+  oval(at(0, 3.45, -0.055), [0.138 * w, 0.19, 0.15], 0.07);
+  oval(at(0, 3.305, -0.128), [0.062 * w, 0.046, 0.06], 0.08);
+  oval(at(0, 3.605, -0.122), [0.122 * w, 0.08, 0.076], 0.06);
+  oval(at(0, 3.378, -0.172), [0.058, 0.042, 0.043], 0.05);
   for (const side of [-1, 1]) {
-    s.oval(
-      "head",
-      c,
-      at(side * 0.093, 3.447, -0.142),
-      [0.052, 0.036, 0.05],
+    cone(
+      at(side * 0.116, 3.42, -0.005),
+      at(side * 0.062, 3.315, -0.12),
+      0.042,
+      0.036,
       0.06,
     );
-    s.cone(
-      "head",
-      c,
-      at(side * 0.108, 3.4, -0.02),
-      at(side * 0.065, 3.315, -0.12),
+    oval(at(side * 0.1, 3.466, -0.122), [0.044, 0.03, 0.046], 0.07);
+    // A wide, soft socket. The eye and its lids are fitted in the scene.
+    oval(
+      at(side * 0.069, 3.509, -0.232),
+      [0.05, 0.03, 0.04],
       0.045,
-      0.04,
-      0.06,
-    );
-    // The upper lid casts a small shadow over the recessed eye.
-    s.oval(
-      "head",
-      c,
-      at(side * 0.066, 3.5, -0.236),
-      [0.05, 0.027, 0.045],
-      0.035,
       [0, 0, 0],
       true,
     );
-    s.oval(
-      "head",
-      c,
-      at(side * 0.066, 3.498, -0.17),
-      [0.035, 0.035, 0.035],
-      0.003,
+    cone(
+      at(side * 0.026, 3.556, -0.196),
+      at(side * 0.112, 3.554, -0.158),
+      0.018 + 0.005 * look.brow,
+      0.017,
+      0.045,
     );
-    s.cone(
-      "head",
-      c,
-      at(side * 0.034, 3.5225, -0.2),
-      at(side * 0.102, 3.5165, -0.183),
-      0.0095,
-      0.009,
-      0.01,
+    oval(
+      at(side * 0.0245 * look.nose, 3.4345, -0.219),
+      [0.0165, 0.016, 0.022],
+      0.018,
     );
-    s.cone(
-      "head",
-      c,
-      at(side * 0.038, 3.4725, -0.197),
-      at(side * 0.098, 3.476, -0.181),
-      0.0075,
-      0.007,
-      0.012,
-    );
-    s.cone(
-      "head",
-      c,
-      at(side * 0.03, 3.54, -0.197),
-      at(side * 0.112, 3.541, -0.166),
-      0.022 + 0.004 * look.brow,
-      0.019,
-      0.04,
-    );
-    s.oval(
-      "head",
-      c,
-      at(side * 0.03, 3.421, -0.226),
-      [0.021 * look.nose, 0.018, 0.026],
-      0.02,
-    );
-    s.oval(
-      "head",
-      0x4a2417,
-      at(side * 0.017, 3.4055, -0.238),
-      [0.008, 0.007, 0.011],
+    oval(
+      at(side * 0.0135, 3.42, -0.236),
+      [0.0065, 0.006, 0.01],
       0.006,
       [0, 0, 0],
       true,
     );
-    s.oval(
-      "head",
-      c,
-      at(side * 0.181, 3.47, 0.012),
-      [0.016, 0.052, 0.032],
-      0.02,
-      [0.12, side * 0.35, 0],
-    );
-    s.oval(
-      "head",
-      c,
-      at(side * 0.193, 3.475, 0.008),
-      [0.013, 0.033, 0.018],
+    oval(at(side * 0.181, 3.488, 0.02), [0.015, 0.055, 0.034], 0.02, [
+      0.12,
+      side * 0.35,
+      0,
+    ]);
+    oval(
+      at(side * 0.193, 3.493, 0.015),
+      [0.012, 0.035, 0.019],
       0.01,
       [0, 0, 0],
       true,
     );
   }
-  s.cone(
-    "head",
-    c,
-    at(0, 3.525, -0.197),
-    at(0, 3.435, -0.252 * lerp(1, look.nose, 0.4)),
-    0.02,
-    0.029 * look.nose,
-    0.034,
-  );
-  s.oval("head", 0x86402f, at(0, 3.371, -0.211), [0.045, 0.0115, 0.02], 0.016);
-  s.oval("head", 0x8d4634, at(0, 3.35, -0.207), [0.037, 0.0125, 0.02], 0.014);
-  if (look.age > 0.5)
-    for (const side of [-1, 1])
-      s.cone(
-        "head",
-        c,
-        at(side * 0.05, 3.425, -0.232),
-        at(side * 0.078, 3.37, -0.2),
-        0.006,
-        0.006,
-        0.02,
-        1,
-        true,
-      );
+  const tip = -0.243 - 0.012 * look.nose;
+  cone(at(0, 3.538, -0.196), at(0, 3.478, -0.228), 0.0165, 0.0165, 0.03);
+  cone(at(0, 3.478, -0.228), at(0, 3.441, tip), 0.0165, 0.0195, 0.024);
+  const lip = new T.Color(c)
+    .lerp(new T.Color(0x8a3f34), 0.5)
+    .getHex(T.SRGBColorSpace);
+  s.oval("head", lip, at(0, 3.3875, -0.208), [0.041, 0.0088, 0.0135], 0.009);
+  s.oval("head", lip, at(0, 3.369, -0.205), [0.035, 0.0105, 0.0145], 0.009);
 
-  // Hair at the nape, side locks and a full beard, all slightly raised.
-  s.oval("head", hair, at(0, 3.55, 0.075), [0.194 * w, 0.19, 0.2], 0.02);
+  // Hair at the nape and a full beard that grows from the jaw.
+  oval(at(0, 3.545, 0.07), [0.193 * w, 0.2, 0.2], 0.02);
+  const drop = look.beard;
   for (const side of [-1, 1]) {
-    s.cone(
-      "head",
-      hair,
-      at(side * 0.166, 3.52, -0.035),
-      at(side * 0.146, 3.4, -0.045),
-      0.027,
+    cone(
+      at(side * 0.158, 3.5, -0.03),
+      at(side * 0.138, 3.4, -0.045),
+      0.024,
       0.034,
       0.03,
     );
-    s.cone(
-      "head",
-      hair,
-      at(side * 0.146, 3.4, -0.045),
-      at(side * 0.07, 3.295, -0.13),
+    cone(
+      at(side * 0.138, 3.4, -0.045),
+      at(side * 0.07, 3.3, -0.125),
       0.036,
       0.05,
       0.04,
     );
-    s.cone(
-      "head",
-      hair,
-      at(side * 0.01, 3.391, -0.226),
-      at(side * 0.062, 3.368, -0.196),
-      0.0125,
-      0.012,
-      0.012,
+    // Moustache and brows.
+    cone(
+      at(side * 0.008, 3.4065, -0.2215),
+      at(side * 0.055, 3.383, -0.2),
+      0.0115,
+      0.0105,
+      0.01,
     );
-    s.cone(
-      "head",
-      hair,
-      at(side * 0.062, 3.368, -0.196),
-      at(side * 0.074, 3.31, -0.16),
-      0.013,
+    cone(
+      at(side * 0.055, 3.383, -0.2),
+      at(side * 0.064, 3.325, -0.172),
+      0.012,
       0.02,
       0.02,
     );
-    s.cone(
-      "head",
-      hair,
-      at(side * 0.034, 3.556, -0.219),
-      at(side * 0.108, 3.554, -0.181),
-      0.0095,
-      0.006,
-      0.008,
+    cone(
+      at(side * 0.034, 3.558, -0.2145),
+      at(side * 0.108, 3.561, -0.1775),
+      0.0085,
+      0.005,
+      0.01,
     );
   }
-  const drop = look.beard;
-  s.oval("head", hair, at(0, 3.29, -0.147), [0.095, 0.045, 0.07], 0.04);
+  oval(at(0, 3.302, -0.148), [0.09, 0.044, 0.062], 0.04);
+  // The beard falls as a broad, flat lock that narrows toward its end.
   s.cone(
     "head",
-    hair,
-    at(0, 3.25, -0.13),
-    at(0, 3.23 - drop * 0.6, -0.155),
-    0.09,
-    0.075,
+    c,
+    at(0, 3.27, -0.135),
+    at(0, 3.24 - drop * 0.55, -0.165),
+    0.066,
+    0.05 + 0.02 * drop,
     0.05,
+    1.5,
   );
   if (drop > 0.1)
     s.cone(
       "head",
-      hair,
-      at(0, 3.23 - drop * 0.6, -0.16),
-      at(0, 3.21 - drop, -0.19),
-      0.07,
-      0.03,
+      c,
+      at(0, 3.24 - drop * 0.55, -0.165),
+      at(0, 3.23 - drop, -0.185),
       0.05,
+      0.02,
+      0.05,
+      1.5,
     );
+  // Where hair grows, from zero on bare skin to one. Strands fray the edge.
+  const growth = (x: number, y: number, z: number) => {
+    const a = Math.abs(x) / w;
+    const fray =
+      0.009 * noise(x * 120, y * 20, z * 90) +
+      0.005 * noise(x * 40, y * 30, z * 40);
+    const soft = (v: number, r = 0.012, rough = 1) =>
+      smoothstep(v + rough * fray, -r, r);
+    const cheek = z > -0.06 ? 3.47 : lerp(3.4, 3.47, (z + 0.2) / 0.14);
+    const mouth = Math.hypot(a / 0.047, (y - 3.377) / 0.0185);
+    const jaw =
+      soft(cheek - y, 0.016) *
+      soft(-0.018 - z - 1.15 * Math.max(0, 3.33 - y)) *
+      smoothstep(y, 3.17, 3.215);
+    const beard = Math.max(jaw, y < 3.25 && z < -0.125 ? 1 : 0);
+    const lip =
+      z < -0.17 ? soft(3.418 - y - 0.25 * a, 0.007) * soft(0.075 - a, 0.01) : 0;
+    const face =
+      Math.max(beard, lip) *
+      (z < -0.17 ? smoothstep(mouth + 4 * fray, 0.92, 1.14) : 1);
+    const side =
+      soft(a - 0.135) * soft(-0.005 - z) * soft(z + 0.075) * soft(y - 3.4);
+    const nape =
+      soft(z - 0.052 - 0.5 * Math.max(0, 3.42 - y)) * soft(y - 3.32, 0.03);
+    const brow =
+      z < -0.12
+        ? soft(
+            0.0115 -
+              0.05 * a -
+              Math.abs(y - 3.5615 + 7 * (a - 0.075) ** 2) +
+              0.002,
+            0.006,
+            0.3,
+          ) *
+          soft(a - 0.026, 0.01, 0.4) *
+          soft(0.122 - a, 0.016, 0.4)
+        : 0;
+    return clamp(Math.max(face, side, nape, brow * 0.92), 0, 1);
+  };
   s.ripple((x, y, z) => {
-    const below = smoothstep(-y, -3.4, -3.33) * smoothstep(-z, 0, 0.09);
-    const back = smoothstep(z, 0.02, 0.1);
+    const below = smoothstep(-y, -3.41, -3.34) * smoothstep(-z, 0, 0.09);
+    const back = smoothstep(z, 0.05, 0.1) * smoothstep(y, 3.3, 3.36);
     const wave = 0.03 * noise(x * 5, y * 6, z * 5);
+    const lips = Math.exp(-((x / 0.045) ** 2) - ((y - 3.378) / 0.022) ** 2);
     return (
       0.0075 *
         below *
+        (1 - lips) *
         (noise((x + wave) * 60, y * 9, z * 34) +
           0.6 * noise((x + wave) * 28, y * 5, z * 20)) +
       0.006 * back * noise(x * 40, y * 7, z * 40)
     );
   });
-  const tint = new T.Color(c);
-  const locks = new T.Color(hair);
+  const tint = new T.Color(c),
+    locks = new T.Color(look.hair);
+  const ratio = [locks.r / tint.r, locks.g / tint.g, locks.b / tint.b];
   return s.mesh(
     [
-      lines([-0.26, 0.022], [-0.14, 0.0115], [0.14, 0.022], [0.26, 1]),
-      lines([2.78, 0.03], [3.3, 0.011], [3.58, 0.026], [3.8, 1]),
-      lines([-0.34, 0.012], [-0.12, 0.024], [0.32, 1]),
+      lines([-0.26, 0.02], [-0.125, 0.0078], [0.125, 0.02], [0.26, 1]),
+      lines([2.82, 0.026], [3.3, 0.0082], [3.58, 0.026], [3.8, 1]),
+      lines([-0.32, 0.0095], [-0.13, 0.022], [0.32, 1]),
     ],
-    (p, n, color) => {
+    (p, _, color) => {
       const x = Math.abs(p.x) / w;
-      if (
-        p.z < -0.18 &&
-        Math.hypot(x - 0.066, p.y - 3.498, p.z + 0.17) < 0.0362
-      ) {
-        const iris = Math.hypot(x - 0.0645, p.y - 3.4985);
-        color
-          .setHex(0xb9ab99)
-          .multiplyScalar(1 - 0.35 * smoothstep(p.y, 3.5, 3.518));
-        if (iris < 0.0172) color.setHex(iris < 0.008 ? 0x050302 : 0x2e180c);
-        return;
-      }
-      const isHair =
-        Math.abs(color.r / (color.g + 1e-4) - locks.r / (locks.g + 1e-4)) <
-        Math.abs(color.r / (color.g + 1e-4) - tint.r / (tint.g + 1e-4));
-      if (isHair) {
-        const strand = noise(p.x * 95, p.y * 13, p.z * 60);
-        color.multiplyScalar(0.92 + 0.3 * strand);
-        // Younger beards soften toward the cheek.
-      } else {
-        const flush =
-          Math.exp(-(((x - 0.09) / 0.045) ** 2 + ((p.y - 3.44) / 0.05) ** 2)) *
-          (p.z < 0 ? 1 : 0);
-        color.r *= 1 + 0.12 * flush;
-        color.multiplyScalar(0.98 + 0.06 * noise(p.x * 30, p.y * 30, p.z * 30));
-        // Stubble under the beard line and faint creases on older foreheads.
-        if (p.y > 3.575 && p.z < -0.1 && look.age)
-          color.multiplyScalar(
-            1 -
-              0.11 *
-                look.age *
-                Math.max(0, Math.sin(p.y * 260 + 2 * Math.cos(p.x * 18))) ** 4,
-          );
-      }
-      void n;
+      const hairy = growth(p.x, p.y, p.z);
+      const strand = noise(p.x * 95, p.y * 13, p.z * 60);
+      const flush =
+        Math.exp(-(((x - 0.095) / 0.045) ** 2 + ((p.y - 3.45) / 0.045) ** 2)) *
+          (p.z < 0 ? 1 : 0) +
+        Math.exp(
+          -((x / 0.03) ** 2 + ((p.y - 3.44) / 0.025) ** 2) -
+            ((p.z + 0.26) / 0.04) ** 2,
+        );
+      const tone = 0.98 + 0.05 * noise(p.x * 30, p.y * 30, p.z * 30);
+      const crease =
+        p.y > 3.585 && p.z < -0.1
+          ? 1 -
+            0.1 *
+              look.age *
+              Math.max(0, Math.sin(p.y * 260 + 2 * Math.cos(p.x * 18))) ** 4
+          : 1;
+      color.r *= lerp(
+        tone * crease * (1 + 0.1 * flush),
+        ratio[0] * (0.95 + 0.3 * strand),
+        hairy,
+      );
+      color.g *= lerp(tone * crease, ratio[1] * (0.95 + 0.3 * strand), hairy);
+      color.b *= lerp(tone * crease, ratio[2] * (0.95 + 0.3 * strand), hairy);
     },
     0.03,
   );
@@ -450,115 +420,192 @@ function hands() {
   );
 }
 
+// Read a smooth profile from a short table of stations.
+function profile(...rows: number[][]) {
+  return (z: number) => {
+    let i = 0;
+    while (i < rows.length - 2 && z > rows[i + 1][0]) i++;
+    const [a, b] = [rows[i], rows[i + 1]];
+    const t = clamp((z - a[0]) / (b[0] - a[0]), 0, 1);
+    return a.slice(1).map((v, k) => lerp(v, b[k + 1], t * t * (3 - 2 * t)));
+  };
+}
+// Half width, offset toward the small toe and height of the foot, from the
+// ball at the front to the heel. It is a seventh of the height in length.
+const foot = profile(
+  [-0.315, 0.084, 0.006, 0.076],
+  [-0.25, 0.094, 0.004, 0.092],
+  [-0.16, 0.08, 0.006, 0.128],
+  [-0.06, 0.066, 0.004, 0.176],
+  [0.03, 0.061, 0, 0.19],
+  [0.09, 0.056, 0, 0.15],
+  [0.128, 0.034, 0, 0.1],
+  [0.142, 0.012, 0, 0.07],
+);
+const leather = profile(
+  [-0.432, 0.012, -0.024],
+  [-0.415, 0.05, -0.02],
+  [-0.37, 0.082, -0.008],
+  [-0.29, 0.103, 0.004],
+  [-0.2, 0.094, 0.006],
+  [-0.08, 0.074, 0.002],
+  [0.06, 0.071, 0],
+  [0.12, 0.058, 0],
+  [0.15, 0.03, 0],
+  [0.158, 0.008, 0],
+);
 function legs() {
   const s = new Sculpture(bones);
   const strap = 0x4b2c1a;
+  const ground = 0.032;
   for (const side of [-1, 1]) {
     const b = side < 0 ? "L" : "R",
       x = side * 0.165;
-    s.cone("leg" + b, skin, [x, 1.35, 0], [x, 1.08, 0], 0.13, 0.105, 0.05);
-    s.oval("knee" + b, skin, [x, 1.02, -0.035], [0.08, 0.09, 0.075], 0.06);
-    s.cone("knee" + b, skin, [x, 1, 0.01], [x, 0.72, 0.03], 0.09, 0.098, 0.05);
+    // The robe always covers the knee, so the leg begins at the calf.
     s.cone(
       "knee" + b,
       skin,
-      [x, 0.72, 0.03],
-      [x, 0.2, 0.012],
-      0.095,
-      0.054,
+      [x, 0.8, 0.03],
+      [x, 0.5, 0.045],
+      0.082,
+      0.084,
       0.05,
-    );
-    s.oval("ankle" + b, skin, [x, 0.115, 0.045], [0.064, 0.075, 0.075], 0.04);
-    s.cone(
-      "ankle" + b,
-      skin,
-      [x, 0.17, -0.01],
-      [x, 0.085, -0.17],
-      0.062,
-      0.05,
-      0.05,
-      1.1,
     );
     s.cone(
-      "ankle" + b,
+      "knee" + b,
       skin,
-      [x, 0.08, -0.12],
-      [x, 0.07, -0.24],
-      0.055,
-      0.04,
-      0.03,
-      1.45,
+      [x, 0.5, 0.045],
+      [x, 0.21, 0.035],
+      0.08,
+      0.05,
+      0.05,
     );
-    for (let toe = 0; toe < 5; toe++) {
-      const d = (toe - 2) * 0.034 * side,
-        r = toe === 0 ? 0.027 : 0.02 - toe * 0.0012;
-      s.cone(
+    const instep = (px: number, py: number, pz: number) => {
+      const [w, c, h] = foot(pz);
+      const u = Math.abs(((px - x) * side - c) / w),
+        v = Math.max(0, py - ground) / (h - ground);
+      const k = (u ** 2.4 + v ** 2.4) ** (1 / 2.4);
+      return Math.max(
+        (k - 1) * Math.min(w, h - ground) * 0.85,
+        ground - py,
+        pz - 0.142,
+        -0.315 - pz,
+      );
+    };
+    s.shape("ankle" + b, skin, instep, 0.035);
+    for (const inner of [-1, 1])
+      s.oval(
         "ankle" + b,
         skin,
-        [x + d, 0.068, -0.25 + Math.abs(toe - 1) * 0.008],
-        [x + d * 1.06, 0.06, -0.325 + toe * 0.014],
-        r,
-        r * 0.86,
-        0.01,
+        [x + inner * 0.05, inner * side < 0 ? 0.215 : 0.2, 0.022],
+        [0.017, 0.024, 0.024],
+        0.025,
+      );
+    // Toes from the great toe outward: offset, root, tip and radius.
+    for (const [d, root, tip, r] of [
+      [-0.064, -0.285, -0.383, 0.0285],
+      [-0.0205, -0.29, -0.388, 0.0205],
+      [0.0175, -0.282, -0.372, 0.0192],
+      [0.0525, -0.268, -0.348, 0.018],
+      [0.084, -0.25, -0.318, 0.017],
+    ]) {
+      const px = x + d * side,
+        mid = lerp(root, tip, 0.55);
+      s.cone(
+        "toe" + b,
+        skin,
+        [px, 0.066, root],
+        [px, 0.03 + r * 1.75, mid],
+        r * 1.02,
+        r * 0.94,
+        0.012,
+      );
+      s.cone(
+        "toe" + b,
+        skin,
+        [px, 0.03 + r * 1.75, mid],
+        [px - side * 0.002, 0.03 + r, tip],
+        r * 0.94,
+        r * 0.9,
+        0.006,
       );
     }
-    // Leather sole, toe strap and ankle ties.
-    s.cone(
+    // A leather sole, bent with the toes, and straps that hug the skin.
+    const sole = (px: number, py: number, pz: number) => {
+      const [w, c] = leather(pz);
+      // Round the rim, as worn leather is.
+      const a = Math.max(
+          (Math.abs((px - x) * side - c) - w + 0.012) * 0.8,
+          pz - 0.146,
+          -0.42 - pz,
+        ),
+        h = Math.abs(py - 0.016) - 0.004;
+      return (
+        Math.min(0, Math.max(a, h)) +
+        Math.hypot(Math.max(a, 0), Math.max(h, 0)) -
+        0.012
+      );
+    };
+    s.shape(
       "ankle" + b,
       strap,
-      [x, 0.026, 0.07],
-      [x, 0.026, -0.27],
-      0.026,
-      0.026,
-      0.006,
-      3.2,
+      (px, py, pz) => Math.max(sole(px, py, pz), -0.28 - pz),
+      0.004,
     );
-    s.cone(
-      "ankle" + b,
+    s.shape(
+      "toe" + b,
       strap,
-      [x - 0.09, 0.075, -0.19],
-      [x, 0.13, -0.165],
-      0.013,
-      0.014,
-      0.01,
+      (px, py, pz) => Math.max(sole(px, py, pz), pz + 0.28),
+      0.004,
     );
-    s.cone(
-      "ankle" + b,
-      strap,
-      [x + 0.09, 0.075, -0.19],
-      [x, 0.13, -0.165],
-      0.013,
-      0.014,
-      0.01,
-    );
-    s.cone(
-      "ankle" + b,
-      strap,
-      [x, 0.13, -0.165],
-      [x, 0.225, -0.045],
-      0.013,
-      0.013,
-      0.01,
-    );
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5,
-        e = ((i + 1) * Math.PI) / 5;
-      const ring = (t: number): Vec => [
-        x + 0.066 * Math.sin(t),
-        0.225,
-        0.012 + 0.068 * Math.cos(t),
-      ];
-      s.cone("ankle" + b, strap, ring(a), ring(e), 0.012, 0.012, 0.008);
-    }
+    const shank = (px: number, py: number, pz: number) =>
+      Math.min(
+        instep(px, py, pz),
+        Math.hypot(px - x, pz - 0.036) - 0.05 - 0.1 * Math.max(0, py - 0.21),
+      );
+    for (const band of [
+      (py: number, pz: number, px: number) =>
+        (pz + 0.215 - 0.35 * ((px - x) * side)) * 0.94,
+      (py: number, pz: number) => (pz + 0.075 + 0.55 * (py - 0.15)) * 0.87,
+      (py: number, pz: number) => (py - 0.205 - 0.28 * pz) * 0.96,
+    ])
+      s.shape(
+        "ankle" + b,
+        strap,
+        (px, py, pz) =>
+          Math.max(
+            shank(px, py, pz) - 0.0085,
+            Math.abs(band(py, pz, px)) - 0.017,
+          ),
+        0.003,
+      );
   }
-  const across = lines([0.02, 0.016], [0.32, 1]);
+  const across = lines([0.03, 0.0105], [0.285, 1]);
   return s.mesh(
     [
       [...across.map(x => -x).reverse(), ...across],
-      lines([-0.03, 0.013], [0.26, 0.045], [1.5, 1]),
-      lines([-0.38, 0.015], [0.2, 1]),
+      lines([-0.022, 0.0105], [0.26, 0.04], [0.92, 1]),
+      lines([-0.46, 0.0105], [0.19, 1]),
     ],
-    undefined,
+    (p, n, color) => {
+      // Nails catch the light on the tip of each toe.
+      if (p.z < -0.3 && n.y > 0.45 && p.y > 0.04) {
+        const d = (Math.abs(p.x) - 0.165) as number;
+        [
+          [-0.064, -0.383, 0.0285],
+          [-0.0205, -0.388, 0.0205],
+          [0.0175, -0.372, 0.0192],
+          [0.0525, -0.348, 0.018],
+          [0.084, -0.318, 0.017],
+        ].forEach(([at, tip, r]) => {
+          const e = Math.hypot(
+            (d - at) / (r * 0.62),
+            (p.z - tip + r * 0.25) / (r * 0.7),
+          );
+          if (e < 1) color.lerp(new T.Color(0xd3a183), 0.55);
+        });
+      }
+    },
     0.02,
   );
 }
@@ -566,29 +613,40 @@ function legs() {
 function tunic() {
   const s = new Sculpture(bones);
   const c = 0xffffff;
-  s.oval("chest", c, [0, 2.62, 0.015], [0.37, 0.4, 0.245], 0.08);
+  s.oval("chest", c, [0, 2.62, 0.015], [0.385, 0.42, 0.24], 0.08);
   s.oval("chest", c, [0, 2.76, -0.055], [0.3, 0.19, 0.175], 0.09);
-  s.cone(
-    "chest",
-    c,
-    [-0.36, 2.935, 0.02],
-    [0.36, 2.935, 0.02],
-    0.098,
-    0.098,
-    0.13,
-  );
-  s.cone("chest", c, [0, 2.94, 0.025], [0, 3.05, 0.03], 0.2, 0.145, 0.07);
+  s.cone("chest", c, [-0.385, 2.93, 0.02], [0.385, 2.93, 0.02], 0.1, 0.1, 0.13);
+  s.cone("chest", c, [0, 2.94, 0.025], [0, 3.1, 0.033], 0.2, 0.162, 0.07);
+  for (const side of [-1, 1])
+    s.cone(
+      "chest",
+      c,
+      [side * 0.08, 3.03, 0.04],
+      [side * 0.36, 2.96, 0.025],
+      0.075,
+      0.075,
+      0.09,
+    );
   s.oval("hips", c, [0, 2.14, 0.005], [0.34, 0.3, 0.255], 0.14);
   s.oval("hips", c, [0, 1.97, 0.015], [0.29, 0.18, 0.215], 0.1);
   s.cone(
     "chest",
     0x3a2a20,
-    [0, 3.02, 0.03],
-    [0, 3.14, 0.02],
-    0.125,
-    0.135,
-    0.02,
+    [0, 3.02, 0.033],
+    [0, 3.2, 0.033],
+    0.136,
+    0.142,
+    0.012,
     1,
+    true,
+  );
+  // Cut the collar and the cuffs flat, like a hemmed edge.
+  s.shape(
+    "chest",
+    0xd8cfbf,
+    (x, y, z) =>
+      Math.max(3.078 + 0.16 * (z - 0.03) - y, Math.hypot(x, z) - 0.3),
+    0.012,
     true,
   );
   for (const side of [-1, 1]) {
@@ -596,16 +654,32 @@ function tunic() {
     const p = (along: number, inward = 0, front = 0) =>
       armPoint(side, along, inward, front);
     s.cone("arm" + b, c, p(0), p(upperArm - 0.02), 0.112, 0.122, 0.09);
-    s.cone("elbow" + b, c, p(upperArm), p(upperArm + 0.37), 0.124, 0.178, 0.08);
+    s.cone("elbow" + b, c, p(upperArm), p(upperArm + 0.52), 0.122, 0.168, 0.08);
     s.cone(
       "elbow" + b,
       0xcfc6b8,
-      p(upperArm + 0.37),
+      p(upperArm + 0.24),
       p(upperArm + 0.7),
-      0.116,
-      0.126,
-      0.02,
+      0.09,
+      0.146,
+      0.012,
       1,
+      true,
+    );
+    s.shape(
+      "elbow" + b,
+      0xcfc6b8,
+      (x, y, z) => {
+        const dx = side * x - shoulder[0],
+          dy = shoulder[1] - y;
+        const along = dx * Math.sin(splay) + dy * Math.cos(splay);
+        const away = Math.hypot(
+          dx * Math.cos(splay) - dy * Math.sin(splay),
+          z - shoulder[2],
+        );
+        return Math.max(upperArm + 0.42 - along, away - 0.32);
+      },
+      0.01,
       true,
     );
   }
@@ -621,7 +695,7 @@ function tunic() {
       (shoulder[1] - y) * Math.cos(splay);
     const sleeve =
       smoothstep(side, 0.42, 0.55) *
-      (1 - smoothstep(across, upperArm + 0.2, upperArm + 0.36));
+      (1 - 0.6 * smoothstep(across, upperArm + 0.2, upperArm + 0.4));
     const warp = noise(x * 5, y * 4, z * 5);
     const chest =
       (1 - smoothstep(side, 0.42, 0.55)) * smoothstep(y, 2.25, 2.55);
@@ -643,10 +717,10 @@ function tunic() {
               across * 7 +
               2 * warp,
           ) +
-          0.007 * Math.sin(across * 17 + 4 * warp + 7 * z))
+          0.0035 * Math.sin(across * 14 + 5 * warp + 9 * z))
     );
   });
-  const reach = lines([0, 0.032], [0.34, 0.026], [0.85, 0.018], [1.24, 1]);
+  const reach = lines([0, 0.032], [0.34, 0.026], [0.86, 0.0155], [1.28, 1]);
   return s.mesh(
     [
       [
@@ -656,8 +730,8 @@ function tunic() {
           .reverse(),
         ...reach,
       ],
-      lines([1.72, 0.02], [2.3, 0.03], [3.14, 1]),
-      lines([-0.34, 0.021], [0.34, 1]),
+      lines([1.72, 0.0165], [2.44, 0.028], [2.96, 0.014], [3.14, 1]),
+      lines([-0.34, 0.0185], [0.34, 1]),
     ],
     (p, n, color) => {
       const side = Math.abs(p.x);
@@ -672,7 +746,7 @@ function tunic() {
           n.x * (p.x - q[0]) + n.y * (p.y - q[1]) + n.z * (p.z - q[2]);
         if (off < 0) color.multiplyScalar(0.3);
       }
-      if (p.y > 3 && n.y < 0.2 && n.x * p.x + n.z * (p.z - 0.03) < 0)
+      if (p.y > 3 && n.y < 0.3 && n.x * p.x + n.z * (p.z - 0.03) < 0)
         color.multiplyScalar(0.4);
     },
     0.09,

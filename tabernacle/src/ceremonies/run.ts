@@ -18,16 +18,13 @@ export class Run {
   // Leave time to read the caption after the slower gestures finish.
   get duration() {
     const { visual, caption } = this.step;
-    const gesture = [
-      "wash",
-      "dedicate",
-      "linen",
-      "change",
-      "cleanse",
-      "fire",
-    ].includes(visual)
+    const gesture = ["dedicate", "linen", "change", "cleanse", "fire"].includes(
+      visual,
+    )
       ? 12.5
-      : 9.5;
+      : visual === "wash"
+        ? 13.6
+        : 9.5;
     return Math.max(gesture, caption.en.length / 13 + 2.2);
   }
   get fraction() {

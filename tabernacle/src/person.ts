@@ -8,6 +8,7 @@ import {
   shin,
   hipHeight,
   shoulder,
+  ball,
   type Face,
 } from "./rig.js";
 import type { Figures } from "./figures.js";
@@ -22,8 +23,26 @@ const X = new V(1, 0, 0),
   Y = new V(0, 1, 0);
 const sides = [-1, 1] as const;
 // One full stride of a calm walk, in cubits.
-const cycle = 2.5;
+const cycle = 2.1;
+const stance = 0.62;
 const sole = 0.16;
+// Pitch of the foot as the heel lands and as the toes push off.
+const strike = 0.26,
+  push = 0.68;
+const heelRise = (pitch: number) =>
+  sole * (Math.cos(pitch) - 1) + 0.13 * Math.sin(pitch);
+// Lift and place of the ankle when the foot turns on the ball of the toes.
+const tiptoe = (a: number, z: number): [number, number] => [
+  -ball[0] * (Math.cos(a) - 1) - ball[1] * Math.sin(a),
+  z + ball[1] + ball[0] * Math.sin(a) - ball[1] * Math.cos(a),
+];
+const complexion: Record<Face, number> = {
+  aaron: 0x9c603c,
+  moses: 0x8f5433,
+  priest: 0xa3663f,
+  young: 0xb3754a,
+  elder: 0x90583a,
+};
 
 export type Hand = {
   // Wrist target in the space of the figure.
@@ -49,6 +68,8 @@ export type Pose = {
   right?: Hand;
   // Hands that hang at rest.
   crouch?: number;
+  // How far each foot, left then right, stands ahead of the hips.
+  feet?: [number, number];
   // Rise of the ground per cubit walked.
   slope?: number;
 };
@@ -71,8 +92,8 @@ function woven(g: T.BufferGeometry) {
   const uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
     const flat = Math.abs(n.getX(i)) > Math.abs(n.getZ(i));
-    uv[2 * i] = 2.4 * (flat ? p.getZ(i) : p.getX(i));
-    uv[2 * i + 1] = 2.4 * p.getY(i);
+    uv[2 * i] = 4.2 * (flat ? p.getZ(i) : p.getX(i));
+    uv[2 * i + 1] = 4.2 * p.getY(i);
   }
   copy.setAttribute("uv", new T.BufferAttribute(uv, 2));
   planar.set(g, copy);
@@ -86,7 +107,7 @@ const breadth: Partial<Record<Face, number>> = {
   elder: 1.04,
 };
 const globe = (() => {
-  const g = new T.SphereGeometry(0.0357, 32, 24);
+  const g = new T.SphereGeometry(0.0285, 32, 24);
   g.rotateX(-Math.PI / 2);
   const p = g.attributes.position;
   const colors = new Float32Array(p.count * 3);
@@ -94,15 +115,39 @@ const globe = (() => {
     iris = new T.Color(0x3a2010);
   for (let i = 0; i < p.count; i++) {
     const d = Math.hypot(p.getX(i), p.getY(i));
-    c.setHex(0xcfc3b2).multiplyScalar(
-      1 - 0.45 * smoothstep(p.getY(i), 0.002, 0.021),
+    c.setHex(0xc9bdac).multiplyScalar(
+      (1 - 0.5 * smoothstep(p.getY(i), 0, 0.012)) *
+        (1 - 0.35 * smoothstep(Math.abs(p.getX(i)), 0.012, 0.024)),
     );
     if (p.getZ(i) < 0) {
-      c.lerp(iris, 1 - smoothstep(d, 0.0165, 0.0195));
-      c.multiplyScalar(smoothstep(d, 0.0065, 0.009) * 0.98 + 0.02);
+      c.lerp(iris, 1 - smoothstep(d, 0.0125, 0.0148));
+      c.multiplyScalar(smoothstep(d, 0.005, 0.0068) * 0.98 + 0.02);
     }
     c.toArray(colors, i * 3);
   }
+  g.setAttribute("color", new T.BufferAttribute(colors, 3));
+  return g;
+})();
+// Each lid is half of a slightly larger globe. Its rim is a great circle, so
+// the two lids meet at the corners and leave an almond between them.
+const lid = (() => {
+  const g = new T.SphereGeometry(
+    0.0308,
+    32,
+    14,
+    0,
+    Math.PI * 2,
+    0,
+    Math.PI / 2,
+  );
+  const p = g.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++)
+    colors.fill(
+      0.36 + 0.64 * smoothstep(p.getY(i), 0.0005, 0.0045),
+      i * 3,
+      i * 3 + 3,
+    );
   g.setAttribute("color", new T.BufferAttribute(colors, 3));
   return g;
 })();
@@ -114,10 +159,12 @@ export class Person {
   readonly skirts: Skirt[] = [];
   readonly garments: Garments;
   private readonly skeleton: T.Skeleton;
+  private readonly lids: [T.Mesh, T.Mesh][] = [];
   private readonly spin = new Q();
   private readonly chest = new V();
   private readonly chestTurn = new Q();
   private readonly head = new Q();
+  private readonly toe = new Q();
   private readonly a = new V();
   private readonly b = new V();
   private readonly c = new V();
@@ -152,13 +199,29 @@ export class Person {
     this.body.updateMatrixWorld(true);
     this.skeleton = new T.Skeleton(bones);
     // Settle the modelled neck into the collar.
-    this.bones.head.position.y -= 0.1;
+    this.bones.head.position.y -= 0.125;
     this.bones.head.position.z -= 0.025;
     this.skin("face-" + face, skinMaterial);
     for (const side of sides) {
       const eye = new T.Mesh(globe, wet);
       eye.name = "face-eye";
-      eye.position.set(side * 0.066 * (breadth[face] ?? 1), 0.3585, -0.1905);
+      eye.position.set(side * 0.068 * (breadth[face] ?? 1), 0.3685, -0.1925);
+      const cover = new T.MeshStandardMaterial({
+        color: complexion[face],
+        vertexColors: true,
+        roughness: 0.6,
+        side: T.DoubleSide,
+      });
+      const pair = [0, 1].map(() => {
+        const mesh = new T.Mesh(lid, cover);
+        mesh.name = "face-lid";
+        mesh.position.copy(eye.position);
+        mesh.rotation.order = "YXZ";
+        mesh.rotation.y = -side * 0.2;
+        this.bones.head.add(mesh);
+        return mesh;
+      });
+      this.lids.push([pair[0], pair[1]]);
       this.bones.head.add(eye);
     }
     this.skin("hands", skinMaterial);
@@ -175,6 +238,16 @@ export class Person {
       (material as T.MeshStandardMaterial).map ? woven(source) : source,
       material,
     );
+    mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    this.body.add(mesh);
+    mesh.bind(this.skeleton, new T.Matrix4());
+    return mesh;
+  }
+  // Bind a finished garment to the skeleton.
+  wrap({ geometry, material, name }: T.Mesh) {
+    const mesh = new T.SkinnedMesh(geometry, material);
     mesh.name = name;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
@@ -206,9 +279,9 @@ export class Person {
     // Weight shifts over the standing leg and rises at mid stance.
     const hips = bones.hips;
     hips.position.set(
-      0.045 * walk * Math.sin(wave) + 0.022 * sway,
+      0.04 * walk * Math.sin(wave) + 0.022 * sway,
       hipHeight -
-        walk * (0.055 + 0.028 * Math.cos(2 * wave)) -
+        walk * (0.09 + 0.03 * Math.cos(2 * wave)) -
         0.012 -
         0.86 * kneel -
         0.5 * bow -
@@ -216,9 +289,9 @@ export class Person {
       0.03 * walk + 0.1 * kneel + 0.52 * bow + 0.2 * crouch,
     );
     hips.rotation.set(
-      -0.06 * walk - 0.62 * bow - 0.32 * crouch,
-      0.1 * walk * Math.cos(wave),
-      -0.035 * walk * Math.sin(wave) - 0.016 * sway,
+      -0.035 * walk - 0.62 * bow - 0.32 * crouch,
+      0.07 * walk * Math.cos(wave),
+      -0.022 * walk * Math.sin(wave) - 0.016 * sway,
       "YXZ",
     );
     hips.updateMatrix();
@@ -226,7 +299,7 @@ export class Person {
       (p.lean ?? 0) + 0.12 * kneel * (1 - bow) + 1.16 * bow + 0.28 * crouch;
     bones.chest.rotation.set(
       -lean + 0.008 * breath,
-      -0.15 * walk * Math.cos(wave) + (p.turn ?? 0),
+      -0.12 * walk * Math.cos(wave) + (p.turn ?? 0),
       0.02 * walk * Math.sin(wave) + 0.012 * sway,
       "YXZ",
     );
@@ -241,31 +314,42 @@ export class Person {
       const s = side < 0 ? "L" : "R";
       hip.copy(bones["leg" + s].position).applyMatrix4(hips.matrix);
       const u = (((step + (side < 0 ? 0 : 0.5)) % 1) + 1) % 1;
-      const stance = 0.62,
-        reach = (stance * cycle) / 2;
+      const reach = (stance * cycle) / 2;
       let z: number,
         y = 0,
-        pitch = 0;
+        pitch = 0,
+        rise = 0;
       if (u < stance) {
         const t = u / stance;
         z = lerp(-reach, reach, t);
-        pitch = 0.3 * (1 - smoothstep(t, 0, 0.16));
-        const heel = smoothstep(t, 0.62, 1);
-        pitch -= 0.72 * heel;
-        y = 0.2 * Math.sin(0.72 * heel);
+        pitch = strike * (1 - smoothstep(t, 0, 0.16));
+        y = heelRise(pitch);
+        // The heel peels off while the toes stay flat on the ground.
+        rise = push * smoothstep(t, 0.6, 1);
+        if (rise > 0) {
+          [y, z] = tiptoe(rise, z);
+          pitch = -rise;
+        }
       } else {
         const t = (u - stance) / (1 - stance);
-        z = lerp(reach, -reach, t * t * (3 - 2 * t));
-        pitch = lerp(-0.72, 0.3, smoothstep(t, 0, 0.75));
-        y = 0.13 * (1 - t) ** 1.4 + 0.13 * Math.sin(Math.PI * t);
+        const [high, back] = tiptoe(push, reach);
+        const k = t * t * (3 - 2 * t);
+        z = lerp(back, -reach, k);
+        pitch = lerp(-push, strike, smoothstep(t, 0, 0.8));
+        rise = push * (1 - smoothstep(t, 0, 0.4));
+        y = Math.max(
+          lerp(high, heelRise(strike), k) + 0.07 * Math.sin(Math.PI * t),
+          tiptoe(Math.max(0, -pitch), 0)[0],
+        );
       }
       const rest = side * 0.035 - 0.02;
       ankle.set(
         side * lerp(0.17, 0.12, walk),
         sole + y * walk,
-        lerp(rest, z * 0.86 + 0.02, walk),
+        lerp(rest - (p.feet?.[i] ?? 0), z, walk),
       );
       pitch *= walk;
+      rise *= walk;
       // Meet a ramp with each foot.
       const slope = p.slope ?? 0;
       ankle.y -= ankle.z * slope;
@@ -275,7 +359,8 @@ export class Person {
         const k = smoothstep(kneel, side < 0 ? 0 : 0.3, side < 0 ? 0.72 : 1);
         ankle.lerp(a.set(side * 0.16, 0.2, 0.93), k);
         ankle.y += 0.16 * Math.sin(Math.PI * k);
-        pitch = lerp(pitch, -1.42, k);
+        pitch = lerp(pitch, -1.3, k);
+        rise = lerp(rise, 1.15, k);
         if (crouch) {
           ankle.z += side * 0.14 * crouch;
         }
@@ -302,7 +387,9 @@ export class Person {
       this.spin.multiply(bones["knee" + s].quaternion).invert();
       bones["ankle" + s].quaternion
         .setFromAxisAngle(X, pitch)
+        .premultiply(this.toe.setFromAxisAngle(Y, -side * 0.12))
         .premultiply(this.spin);
+      bones["toe" + s].rotation.x = rise;
     });
 
     this.arm(0, p.left, walk, wave, time, kneel, bow);
@@ -324,6 +411,15 @@ export class Person {
         clamp(Math.atan2(b.y, Math.hypot(b.x, b.z)), -0.62, 0.5) - (p.nod ?? 0);
     }
     this.head.setFromEuler(new T.Euler(pitch, yaw, 0, "YXZ"));
+    // A blink takes a fifth of a second, every few seconds. The lids also
+    // follow the gaze down.
+    const beat = (time * 0.29 + this.phase * 0.37) % 1;
+    const shut = beat < 0.055 ? Math.sin((beat / 0.055) * Math.PI) : 0;
+    const down = smoothstep(-pitch, 0.1, 0.6);
+    for (const [upper, lower] of this.lids) {
+      upper.rotation.x = lerp(0.21 - 0.16 * down, -0.2, shut);
+      lower.rotation.x = Math.PI - 0.22;
+    }
     if (dt) bones.head.quaternion.slerp(this.head, 1 - Math.exp(-6 * dt));
     else bones.head.quaternion.copy(this.head);
 
@@ -371,14 +467,14 @@ export class Person {
     const hang = 0.03 * Math.sin(time * 0.8 + side + this.phase) * (1 - walk);
     // Rest: the elbow stays slightly bent and the hand falls by the thigh.
     const down = new V(
-      side * 0.2,
+      side * 0.13,
       -1,
-      0.1 - 0.34 * swing + hang - 0.5 * bow,
+      0.1 - 0.28 * swing + hang - 0.5 * bow,
     ).normalize();
     const low = new V(
-      side * 0.07,
+      side * 0.03,
       -1,
-      -0.13 - 0.38 * swing - 0.18 * walk - 0.3 * kneel,
+      -0.13 - 0.26 * swing - 0.18 * walk - 0.3 * kneel,
     ).normalize();
     const elbow = new V().copy(start).addScaledVector(down, upperArm);
     const wrist = new V().copy(elbow).addScaledVector(low, foreArm);

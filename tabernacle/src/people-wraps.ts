@@ -25,31 +25,22 @@ export function turban(high: boolean) {
     0.05,
     [0.1, 0, 0],
   );
-  s.oval(
-    "head",
-    linen,
-    [0, 3.5, 0.03],
-    [0.176, 0.13, 0.215],
-    0.01,
-    [0, 0, 0],
-    true,
-  );
   s.ripple((x, y, z) => {
     const a = Math.atan2(x, -z);
     // Successive turns of a long cloth rise toward alternate sides.
     const turn = y + 0.045 * Math.sin(a * (high ? 1 : 2) + (high ? 0.6 : 0));
     const crown = 1 - smoothstep(y, 3.8, 3.9);
-    const fold = Math.abs(Math.sin(turn * (high ? 40 : 48)));
+    // Rounded valleys keep the creases clean.
+    const fold = Math.sqrt(Math.sin(turn * (high ? 40 : 48)) ** 2 + 0.03);
     return (
-      crown * (0.017 * fold ** 0.7 - 0.008) +
-      0.004 * noise(x * 20, y * 40, z * 20)
+      crown * (0.018 * fold - 0.009) + 0.004 * noise(x * 20, y * 40, z * 20)
     );
   });
   return s.mesh(
     [
-      lines([-0.31, 0.017], [0.31, 1]),
+      lines([-0.31, 0.0145], [0.31, 1]),
       lines([3.4, 0.011], [3.96, 1]),
-      lines([-0.32, 0.017], [0.36, 1]),
+      lines([-0.32, 0.0145], [0.36, 1]),
     ],
     undefined,
     0.03,

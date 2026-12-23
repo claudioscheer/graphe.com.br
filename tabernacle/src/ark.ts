@@ -251,7 +251,7 @@ function figure(body: Relief) {
       const x = -0.063 + k * 0.033;
       body.wire(
         k % 2 ? gold : light,
-        0.019,
+        0.0245,
         face(x, 0.113, (0.089 - k * 0.004) * s),
         face(x, 0.05, (0.135 - 0.001 * k * k) * s),
         face(x + 0.012, -0.086, (0.135 - 0.001 * k * k) * s),

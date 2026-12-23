@@ -1,4 +1,5 @@
 import * as T from "three/webgpu";
+import { horn } from "./horn.js";
 import { Model } from "./structures.js";
 
 type Point = [number, number, number];
@@ -394,22 +395,20 @@ function altar(p: Metals) {
     for (const t of [-1, 1]) {
       // The four integral horns lean out slightly from the top corners.
       m.box(p.bright, [s * 0.453, 1, t * 0.453], [0.076, 1.76, 0.076]);
-      const horn = new T.QuadraticBezierCurve3(
-        new T.Vector3(s * 0.407, 1.979, t * 0.407),
-        new T.Vector3(s * 0.481, 2.075, t * 0.481),
-        new T.Vector3(s * 0.484, 2.259, t * 0.484),
+      m.add(
+        p.gold,
+        horn(
+          [
+            [s * 0.407, 1.95, t * 0.407],
+            [s * 0.443, 2.06, t * 0.443],
+            [s * 0.47, 2.17, t * 0.47],
+            [s * 0.482, 2.262, t * 0.482],
+          ],
+          0.095,
+          0.014,
+        ),
+        [0, 0, 0],
       );
-      for (let i = 0; i < 6; i++) {
-        const r = (n: number) => 0.091 * (1 - n / 6) ** 0.8 + 0.004;
-        m.rod(
-          p.gold,
-          horn.getPoint(i / 6).toArray(),
-          horn.getPoint((i + 1) / 6).toArray(),
-          r(i),
-          r(i + 1),
-          12,
-        );
-      }
     }
     for (const h of [0.21, 1.79]) {
       m.box(p.shadow, [0, h, s * 0.474], [0.823, 0.023, 0.011]);

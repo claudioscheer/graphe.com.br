@@ -14,7 +14,9 @@ export const foreArm = 0.58;
 export const thigh = 0.88;
 export const shin = 0.87;
 export const hipHeight = 1.98;
-export const shoulder = [0.425, 2.92, 0.015] as const;
+export const shoulder = [0.448, 2.925, 0.015] as const;
+// The ball of the foot, seen from the ankle.
+export const ball = [-0.115, -0.265] as const;
 export const person: Joint[] = [
   ["hips", "", 0, hipHeight, 0],
   ["chest", "hips", 0, 0.32, 0],
@@ -32,6 +34,7 @@ for (const side of [-1, 1]) {
     ["leg" + s, "hips", side * 0.165, -0.07, 0],
     ["knee" + s, "leg" + s, 0, -thigh, 0],
     ["ankle" + s, "knee" + s, 0, -shin, 0],
+    ["toe" + s, "ankle" + s, 0, ball[0], ball[1]],
   );
 }
 export const faces = ["aaron", "moses", "priest", "young", "elder"] as const;

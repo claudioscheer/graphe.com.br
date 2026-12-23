@@ -1,6 +1,7 @@
 import { altarX, ramp, rampHeight } from "./altar.js";
 import { sanctuaryFinishes } from "./textiles.js";
 import * as T from "three/webgpu";
+import { horn } from "./horn.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 type Point = [number, number, number];
@@ -770,21 +771,19 @@ function altar(p: Palette) {
   for (const a of [-1, 1])
     for (const b of [-1, 1]) {
       // Taper each horn out of the upper corner.
-      m.rod(
+      m.add(
         p.bronze,
-        [a * 2.265, 2.91, b * 2.265],
-        [a * 2.31, 3.29, b * 2.31],
-        0.275,
-        0.183,
-        8,
-      );
-      m.rod(
-        p.bronze,
-        [a * 2.31, 3.29, b * 2.31],
-        [a * 2.41, 3.65, b * 2.41],
-        0.188,
-        0.056,
-        8,
+        horn(
+          [
+            [a * 2.25, 2.86, b * 2.25],
+            [a * 2.285, 3.2, b * 2.285],
+            [a * 2.36, 3.5, b * 2.36],
+            [a * 2.45, 3.68, b * 2.45],
+          ],
+          0.27,
+          0.05,
+        ),
+        [0, 0, 0],
       );
       m.box(p.darkBronze, [a * 1.93, 1.47, b * 2.54], [0.22, 0.24, 0.22]);
       m.add(
