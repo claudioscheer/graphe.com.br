@@ -68,36 +68,38 @@ try {
     await load(query);
     if (name === "courtyard")
       await p
-        .locator('[data-action="center"],[data-action="third"]')
+        .locator('[data-action="in"]')
         .first()
-        .click();
+        .click({ clickCount: 5, delay: 40 });
     if (process.env.LIGHT === "night") await p.click('[data-action="night"]');
     await p.waitForTimeout(Number(process.env.WARMUP || 2) * 1000);
     const run = await p.evaluate(
       async ({ duration, name }) => {
-        const key = (code, down) =>
-          window.dispatchEvent(
-            new KeyboardEvent(down ? "keydown" : "keyup", { code }),
+        // Turn the view the way a steady drag would.
+        const world = document.querySelector("#world");
+        const drag = (type, x) =>
+          world.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              pointerId: 1,
+              pointerType: "mouse",
+              button: 0,
+              buttons: 1,
+              clientX: x,
+              clientY: 500,
+            }),
           );
-        let held;
+        world.setPointerCapture = () => {};
         const moving = !["idle", "inspection", "ceremony"].includes(name);
         const start = performance.now();
         window.presentations.length = 0;
+        if (moving) drag("pointerdown", 900);
         while (performance.now() - start < duration) {
           const elapsed = performance.now() - start;
-          if (moving) {
-            const next = ["KeyW", "KeyS", "KeyD", "KeyA"][
-              Math.floor(elapsed / 900) % 4
-            ];
-            if (next !== held) {
-              if (held) key(held, false);
-              key(next, true);
-              held = next;
-            }
-          }
+          if (moving) drag("pointermove", 900 + 380 * Math.sin(elapsed / 900));
           await new Promise(requestAnimationFrame);
         }
-        if (held) key(held, false);
+        if (moving) drag("pointerup", 900);
         const times = window.presentations;
         const gaps = times
           .slice(1)
