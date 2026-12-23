@@ -1,5 +1,7 @@
 # Camera and rendering measurements
 
+These figures come from the viewer before the figures, rooms and controls were rebuilt in December 2026. The new version has not been measured on a graphics card yet. Repeat the check below before publishing it. The whole build is about 7.6 MB before the host compresses it. The figures account for 1.9 MB of that and arrive a few seconds after the first frame.
+
 The new viewer aims for 30 frames per second during movement and ceremonies. In the Holy Place, the browser drew about 398,000 triangles per frame, down from 1.48 million. It issued 82 draw calls per sampled frame, down from 235. The idle scene still animates at 15 FPS. A settled bronze altar inspection drew no further frames.
 
 ## Desktop comparison

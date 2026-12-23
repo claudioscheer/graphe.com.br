@@ -18,29 +18,27 @@ A visitor can share `/en/tabernacle?object=ark-of-the-covenant`. Open the reques
 
 1. Check WebGPU before downloading the world. On failure show the reason, a retry action and language selection.
 2. Start above the camp, with the sanctuary and cloud in view. Approach the eastern gate. Skip is available immediately. Respect reduced motion and skip the introduction on return visits.
-3. Offer free exploration, a guided tour, a ceremony or architectural study. Start in Observer for unrestricted study. Offer to resume a saved visit.
-4. Keep day, night, language, sound, help and full screen within reach. Show the role and occasion whenever they affect access.
+3. Offer free exploration, a guided tour, a ceremony or architectural study. Every room is open to look at. Offer to resume a saved visit.
+4. Keep day, night, language, sound, help and full screen within reach.
 
 The tour moves from the tribal camps to the Levites, the east gate, bronze altar, basin, tent entrance, Holy Place, veil and ark. At each stop, explain one visible detail and its source. Allow pause, previous, next, replay, exit and resume. Supply text, captions and optional narration in all three languages. Indicate where a historical participant would have stopped.
 
-## Movement and inspection
+## Looking around
 
-| Input                    | Effect                                                                      |
-| ------------------------ | --------------------------------------------------------------------------- |
-| WASD or arrows, Shift | Pan relative to the view. Hold Shift to move faster. |
-| Left drag, right drag | Pan with the pointer or rotate around the point in view. |
-| One or two fingers | Drag to pan, twist to rotate, pinch to zoom. |
-| Wheel, Q or E | Zoom toward the pointer with the wheel or change distance with the keys. |
-| Double-click or double-tap | Send the visitor to reachable ground. |
-| C | Center the view on the visitor. |
-| Space                    | Inspect the nearest visible focused object                                  |
-| M, R                     | Open the object list or role selector                                 |
-| H                        | Hide or restore the interface for a clean view                              |
-| Escape                   | Close the topmost panel, restore hidden controls or release pointer capture |
+Everything works with a mouse alone, a touchpad alone or one hand on a phone. Do not require a key.
 
-Keep one exploration camera across the camp, courtyard and both rooms. Hide the roof and nearby walls when they would block the interior. Explain restrictions even when a visitor is studying a room from outside. Moving the camera leaves the visitor on their route. Only the visitor’s actual position and preparation can authorize a duty. Recheck permissions after a role or scenario change and explain any relocation.
+| Input                             | Result                                                             |
+| --------------------------------- | ------------------------------------------------------------------ |
+| Drag                              | Turn the view.                                                     |
+| Wheel, two-finger scroll or pinch | Move toward the pointer or away from it. Sideways scrolling turns. |
+| Right-button or two-finger drag   | Slide across the court.                                            |
+| Click or tap                      | Open the object under the pointer.                                 |
+| Double-click the sand             | Move closer to that spot.                                          |
+| Room buttons                      | Travel to the Courtyard, the Holy Place or the Most Holy Place.    |
 
-Pointer hover, keyboard focus or aiming while walking shows a short name and action. Click, tap or Space opens inspection. Pause movement, release the pointer and restore focus on close. Respect normal keyboard behavior in controls. Provide on-screen camera controls and a searchable object list. All input methods share the same collision and access checks.
+Outside, the camera circles a point on the ground. Inside, the visitor stands at eye level and turns. Join the rooms only with a deliberate move that passes through the screen and the veil. Zooming or dragging never crosses a curtain, so the two rooms stay distinct. Keep walls and roof in place.
+
+Pointer hover or keyboard focus shows a short name. Click or tap opens inspection. Release the pointer and restore focus on close. Respect normal keyboard behavior in controls. Provide on-screen camera controls and a searchable object list. All input methods share the same collision and access checks.
 
 Major objects open an orbiting model with zoom, isolated parts, internal views and an exploded view where useful. Small parts open a concise panel. Show dimensions, material, purpose, construction, people, Scripture and uncertainty. Expand Hebrew, alternatives and Christian connections on request. See [object records](OBJECTS.md).
 

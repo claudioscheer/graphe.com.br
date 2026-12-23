@@ -1,6 +1,6 @@
 # Site plan and construction
 
-We preserve the dimensions given in [Exodus 26](https://bible.usccb.org/bible/exodus/26) and [Exodus 27](https://bible.usccb.org/bible/exodus/27) in cubits. We choose the remaining offsets so visitors can walk around the furnishings. When someone measures a distance, the interface needs to identify which of these two kinds of information they are seeing.
+We preserve the dimensions given in [Exodus 26](https://bible.usccb.org/bible/exodus/26) and [Exodus 27](https://bible.usccb.org/bible/exodus/27) in cubits. We choose the remaining offsets so that there is room to pass around the furnishings. When someone measures a distance, the interface needs to identify which of these two kinds of information they are seeing.
 
 ## Reading the plan
 
@@ -38,7 +38,7 @@ Model the long axes of the table and Ark east to west as a design choice. The [m
 ## Review in the browser
 
 - Measure the enclosure, the screen and the altars in plan and section. Rotate the camera and change languages. Labels must continue to follow the same edges.
-- Walk west from the entrance. Verify the order of the fixtures and the sides of the table and lampstand. Walk around both sides of the basin.
+- Move west from the entrance. Verify the order of the fixtures and the sides of the table and lampstand.
 - Cut a longitudinal section through Z = 0 and a transverse section through X = -20. The first should show the veil separating the two rooms. The second should show the opposing furnishings.
-- Check that removing layers, making walls transparent and lifting the camera leave the walking character on the ground. Study views must preserve role restrictions.
+- Check that removing layers in a study view leaves the rooms themselves intact.
 - Check every reconstructed span against the [open questions](research/disputed-interpretations.md). An exact distance in the engine can still be an estimate in the study panel.

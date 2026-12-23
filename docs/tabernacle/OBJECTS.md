@@ -38,9 +38,9 @@ Each row identifies a parent object or group. Give the named parts selectable en
 
 ## Inspection behavior
 
-Hover or keyboard focus shows the localized name. Click, tap or press Space to inspect. Major objects open an isolated model with rotation, zoom and a labeled exploded view. Keep a parts list available for small items. A visitor can see how the cover fits the ark without watching a character open it during service.
+Hover or keyboard focus shows the localized name. Click or tap to inspect. Major objects open an isolated model with rotation, zoom and a labeled exploded view. Keep a parts list available for small items. A visitor can see how the cover fits the ark without watching a character open it during service.
 
-Opening `/en/tabernacle?object=ark-of-the-covenant` shows its study view. The character stays outside any restricted space. Switching languages keeps the object, selected part, view angle and ceremony step. Closing inspection restores the previous view, location, focus and playback state.
+Opening `/en/tabernacle?object=ark-of-the-covenant` shows its study view. Switching languages keeps the object, selected part, view angle and ceremony step. Closing inspection restores the previous view, location, focus and playback state.
 
 Check all three routes for the [bronze basin example](research/furnishings.md). The explanation of its unknown size should be as easy to find as the description of its purpose.
 
