@@ -237,7 +237,8 @@ function locationInfo() {
       .join("");
     view.study.positionRulers(dimensions);
     notice.textContent = t(`${view.section}Note`) + " · " + t("reconstructed");
-  } else if (hint) notice.textContent = t(coarse ? "hintTouch" : "hint");
+  } else if (place === "courtyard" && hint)
+    notice.textContent = t(coarse ? "hintTouch" : "hint");
   else if (!notice.hidden)
     notice.textContent = t(
       place === "most-holy-place" ? "veilAccess" : "priests",
