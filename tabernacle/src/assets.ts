@@ -35,6 +35,8 @@ export async function loadAssets() {
     Promise.all(
       __SCENE__.images.map(async src => {
         const image = new Image();
+        // Keep the textures readable when another host serves the assets.
+        image.crossOrigin = "anonymous";
         image.src = src;
         await image.decode();
         return image;

@@ -693,7 +693,7 @@ function restore() {
   const clothes = readGarments(params);
   const valid = clothes ? "garments" : ids.find(item => item === id);
   inspect(valid, false, clothes);
-  if (view && location.search !== new URL(path(valid), location.origin).search)
+  if (view && location.search !== new URL(path(valid), location.href).search)
     history.replaceState(null, "", path(valid));
   if (!view) {
     draw();
