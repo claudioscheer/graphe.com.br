@@ -40,10 +40,15 @@ type Manifest = Record<
 >;
 let pending: Promise<Figures> | undefined;
 // People and animals arrive only once a ceremony or a garment needs them.
-export function loadFigures() {
-  return (pending ??= (async () => {
+export function loadFigures(url = __SCENE__.figures) {
+  return (pending ??= restoreFigures(url).catch(error => {
+    pending = undefined;
+    throw error;
+  }));
+}
+export async function restoreFigures(url: string) {
     const { header, attribute } = await openPack<Manifest>(
-      __SCENE__.figures,
+      url,
       T.BufferAttribute,
     );
     const out: Figures = {};
@@ -58,8 +63,4 @@ export function loadFigures() {
       await new Promise(done => setTimeout(done));
     }
     return out;
-  })().catch(error => {
-    pending = undefined;
-    throw error;
-  }));
 }
