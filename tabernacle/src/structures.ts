@@ -387,12 +387,40 @@ function wall(section: Wall, p: Palette, plating: Finish) {
   const widths = back
     ? [0.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.5]
     : Array(20).fill(1.5);
+  // A slightly rounded face catches the lamplight along each board.
+  const board = (u: number, w: number) => {
+    const g = new T.BoxGeometry(
+      back ? 0.25 : w,
+      10,
+      back ? w : 0.25,
+      back ? 1 : 10,
+      1,
+      back ? 10 : 1,
+    );
+    const { position: p, uv } = g.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const across = (back ? p.getZ(i) : p.getX(i)) / (w / 2);
+      const bow =
+        0.03 * (1 - across * across) +
+        0.03 * T.MathUtils.smoothstep(1 - Math.abs(across), 0, 0.12);
+      if (back) p.setX(i, p.getX(i) + (p.getX(i) > 0 ? bow - 0.03 : 0));
+      else if (Math.sign(p.getZ(i)) === -side)
+        p.setZ(i, p.getZ(i) - side * (bow - 0.03));
+      uv.setXY(
+        i,
+        uv.getX(i) * w * 0.55 + u * 0.37,
+        uv.getY(i) * 5.5 + u * 0.21,
+      );
+    }
+    g.computeVertexNormals();
+    m.add(plating, g, at(u, 5, 0));
+  };
   let cursor = -length / 2;
   for (const width of widths) {
     const u = cursor + width / 2;
     cursor += width;
     // The lower ends go into two silver mortises beneath each upright.
-    box(plating, u, 5, 0, width - 0.008, 10, 0.25);
+    board(u, width - 0.012);
     if (back && width === 0.5) {
       // The extra cubit laps the end panel of the long wall.
       box(plating, Math.sign(u) * 4.84, 5, 0.5, 0.045, 10, 1);
@@ -796,23 +824,38 @@ function altar(p: Palette) {
       [r * sin(ang), 2.285 + 0.095 * cos(2 * i), r * cos(ang)],
     );
   }
-  for (let layer = 0; layer < 2; layer++) {
-    for (let j = -2; j <= 2; j++) {
-      const y = 2.43 + 0.31 * layer + 0.026 * sin(j * 2),
-        a = j * 0.58;
-      const angle = 0.12 * cos(j * 2.1);
-      const log = (d: number, h: number): Point =>
-        layer ? [d, h, a + angle * d] : [a + angle * d, h, d];
-      m.rod(
-        j === 0 ? char : black,
-        log(-1.68, y),
-        log(1.67, y + 0.035 * sin(j)),
-        0.168 + 0.02 * cos(j),
-        0.149 - 0.015 * sin(j),
-        8,
+  // Split logs with uneven bark, laid crosswise in three open tiers.
+  const bark = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.96,
+  });
+  for (let layer = 0; layer < 3; layer++) {
+    const count = layer === 2 ? 4 : 5;
+    for (let j = 0; j < count; j++) {
+      const id = layer * 7 + j * 3.1;
+      const a =
+        (j - (count - 1) / 2) * (layer === 2 ? 0.78 : 0.68) +
+        0.06 * sin(id * 3);
+      const y = 2.36 + 0.24 * layer + 0.02 * sin(id);
+      const angle = 0.11 * cos(id * 2.1);
+      const half = 1.55 + 0.17 * sin(id * 5);
+      const r = 0.142 + 0.026 * cos(id * 1.7);
+      m.add(
+        bark,
+        firewood(half * 2, r, id),
+        layer % 2 ? [0, y, a] : [a, y, 0],
+        new T.Quaternion()
+          .setFromAxisAngle(
+            new T.Vector3(0, 1, 0),
+            angle + (layer % 2 ? 0 : PI / 2),
+          )
+          .multiply(
+            new T.Quaternion().setFromAxisAngle(
+              new T.Vector3(0, 0, 1),
+              PI / 2 + 0.03 * sin(id * 9),
+            ),
+          ),
       );
-      for (const s of [-1, 1])
-        m.rod(char, log(1.66 * s, y), log(1.72 * s, y), 0.134);
     }
   }
   const altar = m.finish(altarX);
@@ -820,6 +863,55 @@ function altar(p: Palette) {
   transport.userData.carryingPoles = true;
   altar.add(transport, southRamp(p));
   return altar;
+}
+
+function firewood(length: number, radius: number, seed: number) {
+  const g = new T.CylinderGeometry(radius * 0.86, radius, length, 26, 34);
+  const p = g.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  const tone = new T.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const r = Math.hypot(x, z) / radius,
+      a = Math.atan2(z, x);
+    const end = Math.abs(y) > length / 2 - 0.001;
+    // Deep furrows wander along the trunk and a knot swells its side.
+    const furrow =
+      sin(a * 9 + 1.6 * sin(y * 3 + seed) + seed) * 0.55 +
+      sin(a * 17 - 1.1 * sin(y * 5 + seed * 2)) * 0.3 +
+      sin(y * 23 + a * 4 + seed) * 0.22;
+    const knot =
+      Math.exp(-((y - sin(seed) * 0.8) ** 2) * 16) *
+      Math.max(0, cos(a - seed)) ** 3;
+    const k = 1 + (end ? 0.35 : 1) * (0.085 * furrow + 0.24 * knot) * r;
+    p.setXYZ(
+      i,
+      x * k + 0.03 * sin(y * 1.7 + seed),
+      y,
+      z * k + 0.03 * cos(y * 1.4 + seed),
+    );
+    if (end) {
+      const ring = 0.5 + 0.5 * sin(r * 34);
+      tone.setRGB(0.36 + 0.1 * ring, 0.2 + 0.07 * ring, 0.1 + 0.04 * ring);
+    } else {
+      // Ash settles on the ridges near the fire, over charred bark.
+      const ridge = T.MathUtils.smoothstep(furrow, -0.5, 0.8);
+      const char = T.MathUtils.smoothstep(Math.abs(y), 0.9, 1.5);
+      tone.setRGB(
+        0.05 + 0.13 * ridge,
+        0.03 + 0.075 * ridge,
+        0.024 + 0.05 * ridge,
+      );
+      tone.multiplyScalar(0.55 + 1.15 * char);
+      tone.lerp(new T.Color(0.33, 0.3, 0.28), 0.35 * ridge ** 3 * (1 - char));
+    }
+    tone.toArray(colors, i * 3);
+  }
+  g.setAttribute("color", new T.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 function southRamp(p: Palette) {

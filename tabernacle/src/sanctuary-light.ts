@@ -1,12 +1,6 @@
-import type { Access } from "./access.js";
 import * as T from "three/webgpu";
 import { flicker } from "./furniture.js";
 import type { Id } from "./text.js";
-
-// Only gather the panels near the actual passage between the posts.
-export function curtainOpening(dx: number, dz: number) {
-  return 1 - T.MathUtils.smoothstep(Math.hypot(dx, dz), 1.25, 2.6);
-}
 
 // Contact shadows under the fittings soften the transition to the sand floor.
 function shadows() {
@@ -54,45 +48,73 @@ export function sanctuaryLighting(
   scene: T.Scene,
   objects: Record<Id, T.Group>,
 ) {
-  const lamp = new T.PointLight(0xffb451, 42, 10);
-  lamp.position.set(-19.9, 3.36, 2.78);
-  const table = new T.PointLight(0xffd49c, 9, 5);
-  table.position.set(-18.7, 3.5, -1.6);
-  const reflection = new T.PointLight(0xffcb88, 14, 9);
-  reflection.position.set(-25.6, 4.7, 1.35);
-  const study = new T.PointLight(0xffe4b4, 30, 9);
-  study.position.set(-33.45, 5.1, 1.65);
-  scene.add(lamp, table, reflection, study, shadows());
+  // The seven lamps share one light. It stands clear of the branches, so
+  // that they throw their shadows across the floor and the gilded wall.
+  const lamp = new T.PointLight(0xffc489, 0, 17, 1.2);
+  lamp.position.set(-20.3, 4.35, 1.55);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(512, 512);
+  lamp.shadow.camera.near = 0.25;
+  lamp.shadow.camera.far = 17;
+  lamp.shadow.bias = -0.004;
+  lamp.shadow.normalBias = 0.03;
+  lamp.shadow.radius = 3;
+  lamp.shadow.autoUpdate = false;
+  const coals = new T.PointLight(0xff6a22, 0, 6, 1.8);
+  coals.position.set(-26.85, 2.75, 0);
+  // Faint light above the cover, and a low fill for the visitor's side.
+  const mercy = new T.PointLight(0xffe7c4, 0, 13, 1.35);
+  mercy.position.set(-34.4, 5.7, 0.4);
+  const fill = new T.PointLight(0xffd9ae, 0, 13, 1.3);
+  fill.position.set(-13.2, 5.6, -0.8);
+  scene.add(lamp, coals, mercy, fill, shadows());
   const drift = incense(scene);
+  const gathered = { "tent-screen": 0, "inner-veil": 0 };
+  let lit = false;
   return (
     time: number,
+    dt: number,
     bright: boolean,
-    observer: T.Vector3,
-    access: Access,
-    closed = false,
+    inside: boolean,
+    traveller: T.Vector3 | undefined,
+    open: boolean,
+    acting: boolean,
   ) => {
-    drift(time);
-    flicker(objects.lampstand, time);
-    lamp.intensity = 35 + 1.65 * Math.sin(time * 4) + 0.6 * Math.cos(time * 11);
-    reflection.intensity = bright ? 34 : 12;
-    study.intensity = bright ? 66 : 36;
+    const flutter =
+      1 +
+      0.035 * Math.sin(time * 7.3) +
+      0.025 * Math.sin(time * 12.7 + 1) +
+      0.02 * Math.sin(time * 3.1);
+    const near = inside || !!traveller || open;
+    drift.group.visible = near;
+    for (const light of [lamp, coals, mercy, fill]) light.visible = near;
+    if (near) {
+      drift.update(time);
+      flicker(objects.lampstand, time);
+      lamp.intensity = (bright ? 36 : 19.5) * flutter;
+      coals.intensity =
+        3.2 + 0.7 * Math.sin(time * 2.3) + 0.4 * Math.sin(time * 5.9);
+      mercy.intensity = bright ? 40 : 15;
+      fill.intensity = bright ? 22 : 4;
+      if (!lit || acting) lamp.shadow.needsUpdate = true;
+    }
+    lit = near;
     for (const id of ["tent-screen", "inner-veil"] as const) {
       const fabric = objects[id];
-      const open =
-        !closed &&
-        !access.denied(
-          id === "tent-screen" ? "holy-place" : "most-holy-place",
-        ) &&
-        observer.y < 9
-          ? curtainOpening(
-              observer.x - fabric.position.x,
-              observer.z - fabric.userData.openingZ,
-            )
-          : 0;
-      for (const half of fabric.children) {
+      // Part the curtain ahead of the lens and let it fall behind.
+      let goal = open && id === "tent-screen" ? 1 : 0;
+      if (traveller)
+        goal =
+          1 -
+          T.MathUtils.smoothstep(
+            Math.abs(traveller.x - fabric.position.x),
+            2.2,
+            7.5,
+          );
+      gathered[id] = T.MathUtils.damp(gathered[id], goal, 7, dt || 1);
+      for (const half of fabric.children)
         if (half.userData.curtainSide)
-          half.scale.z = 1 - half.userData.gather * open;
-      }
+          half.scale.z = 1 - half.userData.gather * gathered[id];
     }
   };
 }
@@ -110,14 +132,17 @@ function incense(scene: T.Scene) {
   g.fillStyle = radial;
   g.fillRect(0, 0, 64, 64);
   const map = new T.CanvasTexture(c);
+  const group = new T.Group();
+  group.visible = false;
+  scene.add(group);
   const wisps = Array.from({ length: 18 }, () => {
     const wisp = new T.Sprite(
       new T.SpriteMaterial({ map, transparent: true, depthWrite: false }),
     );
-    scene.add(wisp);
+    group.add(wisp);
     return wisp;
   });
-  return (time: number) => {
+  const update = (time: number) => {
     wisps.forEach((wisp, i) => {
       const u = (i / wisps.length + time * 0.22) % 1;
       const drift = 0.035 + u * 0.33;
@@ -130,4 +155,5 @@ function incense(scene: T.Scene) {
       wisp.material.opacity = 0.22 * (1 - u) ** 2;
     });
   };
+  return { group, update };
 }
