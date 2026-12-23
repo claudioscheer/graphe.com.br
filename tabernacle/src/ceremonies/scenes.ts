@@ -220,6 +220,43 @@ const fist = (side: number, at: T.Vector3, curl = 1.15): Hand => ({
   point: v(-side * 0.1, 0.1, -1).normalize(),
   curl,
 });
+// Close both hands around the handle of a pan, palms up. Grips are distances
+// from the middle of the pan. The handle passes the right hip.
+function shovel(
+  pose: Pose,
+  at: T.Vector3,
+  tilt: number,
+  grips: [number, number] = [0.5, 0.86],
+) {
+  const turn = new T.Euler(tilt, 0.3, 0, "YXZ");
+  [-1, 1].forEach((side, i) => {
+    const face = v(-side * 0.1, 1, 0.1).normalize(),
+      point = v(-side, 0, -0.45).normalize();
+    const hand: Hand = {
+      at: v(0, 0.03, grips[i])
+        .applyEuler(turn)
+        .add(at)
+        .addScaledVector(point, -0.125)
+        .addScaledVector(face, -0.05),
+      face,
+      point,
+      curl: 1.05,
+    };
+    if (side < 0) pose.left = hand;
+    else pose.right = hand;
+  });
+  return turn;
+}
+function holdPan(
+  s: Stage,
+  pan: T.Object3D,
+  by: Performer,
+  at: T.Vector3,
+  turn: T.Euler,
+) {
+  s.hold(pan, by, at);
+  pan.rotation.set(turn.x, by.step.heading + turn.y, 0);
+}
 const over = (at: T.Vector3, weight: number): Hand => ({
   at: at.clone().add(v(0, 0.095, 0.17)),
   face: v(0, -1, -0.12).normalize(),
@@ -265,13 +302,13 @@ function presenting(
   const settled = mode === "lay" || mode === "confess";
   // The animal stops short of the priest. The man turns back to its head.
   const front = -2.3;
-  const beside = kind === "bull" ? 0.5 : 0.34;
-  const ahead = kind === "bull" ? 1.12 : 0.8;
+  const beside = kind === "bull" ? 0.66 : 0.5;
+  const ahead = kind === "bull" ? 1.14 : 0.84;
   const centre = front + headAt[kind] * h;
   const place: Spot = [front - ahead, -beside];
   const crown: Spot = [front, 0];
   man.walk(
-    settled ? [place] : [[place[0] + 7.6, 3.8], [place[0] + 4.6, 1.2], place],
+    settled ? [place] : [[place[0] + 8.4, 4.6], [place[0] + 5, 3], place],
     0,
     1.95,
     toward(place, crown),
@@ -280,8 +317,8 @@ function presenting(
     settled
       ? [[centre, 0]]
       : [
-          [centre + 7.6, 4],
-          [centre + 4.4, 0.7],
+          [centre + 8.4, 5],
+          [centre + 4.6, 3.3],
           [centre, 0],
         ],
     0,
@@ -522,7 +559,7 @@ function meal(s: Stage, run: Run, camp: boolean): Scene {
         const reach = pulse(cycle, 0.04, 0.18, 0.24, 0.38),
           bite = pulse(cycle, 0.42, 0.58, 0.72, 0.88);
         const lap = v(0.2, 1.28 - 0.0, -0.62),
-          dish = v(0.12, 0.62, -1.06),
+          dish = v(0.14, 0.78, -0.98),
           mouth = v(0.055, 2.3, -0.36);
         const at = lap.clone().lerp(dish, reach).lerp(mouth, bite);
         const pose: Pose = {
@@ -779,7 +816,7 @@ function burning(s: Stage, run: Run): Scene {
         release + 1.5,
       );
       const free = smoothstep(t, release - 0.02, release + 0.2);
-      const held = blend(v(0, 2.02, -0.55), v(0, 1.05, -1.02), bend);
+      const held = blend(v(0, 2.02, -0.55), v(0, 1.5, -0.98), bend);
       const pose: Pose = {
         lean: 0.05 + 0.58 * bend,
         crouch: 0.5 * bend,
@@ -860,7 +897,7 @@ function casting(s: Stage, run: Run): Scene {
       if (u > 0.2) {
         const at = v(0.26, 2.32, -0.5)
           .lerp(v(0.03, 2.16, -0.5), dip)
-          .lerp(v(0.2, 1.95, -1.12), fling);
+          .lerp(v(0.22, 2.0, -1.02), fling);
         pose.right = {
           at,
           face: v(-0.35, -0.8 + 1.1 * fling, 0).normalize(),
@@ -907,6 +944,70 @@ function casting(s: Stage, run: Run): Scene {
   };
 }
 
+// The blood is thrown from the bowl against the side of the altar (Lev 1:5).
+// He draws the bowl back to his hip, swings it forward and lets it fly.
+function throwing(
+  s: Stage,
+  man: Performer,
+  dish: T.Object3D,
+  t: number,
+  start: number,
+) {
+  const beat = 2.1,
+    release = 0.53,
+    u = (t - start) / beat;
+  const n = clamp(Math.floor(u), 0, throws.length - 1);
+  const c = clamp(u - n, 0, 1);
+  const draw = pulse(c, 0.06, 0.36, 0.4, release),
+    swing = pulse(c, 0.38, release + 0.03, 0.64, 0.92);
+  const aim = (i: number) => {
+    const p = man.local(throws[clamp(i, 0, throws.length - 1)].clone());
+    return Math.atan2(-p.x, -p.z);
+  };
+  // Turn toward the next place between two throws.
+  const angle =
+    u < 0
+      ? aim(0) * smoothstep(t, start - 0.5, start)
+      : lerp(aim(n), aim(n + 1), smoothstep(c, 0.82, 1));
+  const turn = new T.Euler(-1.15 * swing + 0.16 * draw, angle, 0, "YXZ");
+  const facing = new T.Euler(0, angle, 0);
+  const bowl = v(0, 2, -0.56)
+    .lerp(v(0.2, 1.88, -0.47), draw)
+    .lerp(v(0, 2.16, -0.92), swing);
+  const pose: Pose = {
+    look: man.local(throws[n].clone()),
+    lean: 0.05 + 0.24 * swing - 0.04 * draw,
+    turn: angle * 0.85 - 0.3 * draw + 0.12 * swing,
+  };
+  carry(pose, bowl, 0.36);
+  for (const hand of [pose.left!, pose.right!])
+    for (const p of [hand.at, hand.face!, hand.point!]) p.applyEuler(facing);
+  bowl.applyEuler(facing);
+  man.pose(pose, t);
+  s.hold(dish, man, bowl);
+  dish.rotation.set(turn.x, man.step.heading + turn.y, 0);
+  throws.forEach((place, i) => {
+    const at = start + (i + release) * beat;
+    // The sheet leaves the lip of the bowl and breaks into drops.
+    const lip = v(0, 2.2, -1.28).applyEuler(new T.Euler(0, aim(i), 0));
+    for (const [count, spread, size] of [
+      [16, 0.09, 0.04],
+      [16, 0.24, 0.024],
+    ])
+      s.effects.toss(
+        man.world(lip.clone()),
+        place,
+        t,
+        at,
+        red,
+        count,
+        spread,
+        size,
+      );
+  });
+  s.stains.onSides(i => t - start - (i + release) * beat - 0.36);
+}
+
 function applying(s: Stage, run: Run, horns: boolean): Scene {
   const man = lead(
     s,
@@ -920,7 +1021,8 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
         : doing.blood,
   );
   const dish = s.vessel("blood");
-  const spot: Spot = horns ? [altarX + 3.35, 2.35] : [altarX + 3.55, -0.75];
+  // At arm's length for the horn, and two steps back to throw.
+  const spot: Spot = horns ? [altarX + 3.35, 2.35] : [altarX + 4.2, -0.35];
   man.walk(
     [[31.4, 5.2], [29.2, spot[1]], spot],
     0,
@@ -957,28 +1059,28 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
     still: arrive + 1.5,
     fire: 0.8,
     update(t) {
+      if (!horns) {
+        throwing(s, man, dish, t, arrive + 0.2);
+        return;
+      }
       const u = t - arrive - 0.3;
-      const beat = horns ? 0.95 : 1.5;
-      const total = horns ? (run.step.visual === "cleanse" ? 7 : 3) : 3;
+      const beat = 0.95;
+      const total = cleanse ? 7 : 3;
       const n = clamp(Math.floor(u / beat), 0, total - 1);
       const c = u > 0 ? clamp((u - n * beat) / beat, 0, 1) : 0;
       const dip = pulse(c, 0, 0.22, 0.26, 0.45),
         out = pulse(c, 0.4, 0.66, 0.76, 1);
       const bowl = v(-0.2, 2.06, -0.55);
-      const target = man.local(
-        horns ? horn.clone() : v(altarX + 2.4, 2.4, 0.3),
-      );
+      const target = man.local(horn.clone());
       const pose: Pose = {
         look: blend(target, bowl, dip * 0.8),
-        lean: 0.05 + (horns ? 0.03 : 0.14) * out,
+        lean: 0.05 + 0.03 * out,
       };
       carry(pose, bowl, 0.36);
       pose.left!.at.set(bowl.x - 0.16, bowl.y - 0.18, bowl.z + 0.12);
       pose.left!.face = v(0.3, 1, 0).normalize();
       if (u > -0.3) {
-        const reach = horns
-          ? target.clone().add(v(0.02, -0.08, 0.36))
-          : v(0.42, 2.5, -1.02);
+        const reach = target.clone().add(v(0.02, -0.08, 0.36));
         const at = v(0.24, 2.4, -0.5)
           .lerp(v(0.0, 2.2, -0.47), dip)
           .lerp(reach, out);
@@ -986,17 +1088,14 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
           at,
           face: v(-0.4, -0.75 + 0.5 * out, -0.2).normalize(),
           point: v(-0.3 + 0.3 * out, -0.9 * dip + 0.2 * out, -1).normalize(),
-          curl: horns ? 0.75 - 0.4 * out : 0.7 - 0.6 * smoothstep(c, 0.5, 0.64),
+          curl: 0.75 - 0.4 * out,
           weight: smoothstep(u, -0.3, 0.1),
         };
       }
       const last = u - total * beat;
-      const emptying =
-        horns && run.step.visual !== "cleanse"
-          ? pulse(last, 0.2, 1, 2.3, 3)
-          : 0;
+      const emptying = !cleanse ? pulse(last, 0.2, 1, 2.3, 3) : 0;
       if (emptying) {
-        bowl.lerp(v(-0.05, 1.45, -0.86), emptying);
+        bowl.lerp(v(0.22, 1.8, -0.66), emptying);
         pose.lean = 0.45 * emptying;
         pose.look = v(0, 0.3, -1.2);
         carry(pose, bowl, 0.36);
@@ -1014,35 +1113,32 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
           t,
         );
       // Every touch and every throw leaves its mark.
-      if (horns) {
-        const touched = clamp((u - 0.6 * beat) / beat, 0, 2.6);
-        s.stains.onHorn(
-          touched ? Math.floor(touched) + smoothstep(touched % 1, 0, 0.7) : 0,
-        );
-        if (!cleanse) s.stains.atBase(base, smoothstep(last, 0.75, 2.7));
-      }
+      const touched = clamp((u - 0.6 * beat) / beat, 0, 2.6);
+      s.stains.onHorn(
+        touched ? Math.floor(touched) + smoothstep(touched % 1, 0, 0.7) : 0,
+      );
+      if (!cleanse) s.stains.atBase(base, smoothstep(last, 0.75, 2.7));
       const landed = (i: number) => u - (i + 0.55) * beat - 0.38;
       if (cleanse) s.stains.onSide(landed);
-      if (!horns) s.stains.onSides(landed);
       // A wet fingertip between the bowl and the altar.
-      if (u > 0 && u < total * beat && c > 0.24 && c < (horns ? 0.8 : 0.56))
+      if (u > 0 && u < total * beat && c > 0.24 && c < 0.8)
         s.effects.bead(
           man.world(man.person.grip(1, 0.02, 0.27, v(0, 0, 0))),
           0.019,
           red,
         );
-      if (!horns || cleanse)
+      if (cleanse)
         for (let i = 0; i < total; i++) {
           const start = arrive + 0.3 + i * beat + beat * 0.55;
           s.effects.toss(
             man.world(v(0.4, 2.52, -1.3)),
-            (horns ? sprinkles : throws)[i],
+            sprinkles[i],
             t,
             start,
             red,
-            horns ? 8 : 18,
-            horns ? 0.12 : 0.26,
-            horns ? 0.017 : 0.026,
+            8,
+            0.12,
+            0.017,
           );
         }
     },
@@ -1061,9 +1157,9 @@ function atAltar(s: Stage, run: Run, kind: Animal, count = 1): Scene {
       [
         [33 + h, -2.4 - i * 1.6],
         [28.6 + h, -5.4 - i * 1.7],
-        [at[0] + 0.95 + h * (headAt[kind] + 0.14), at[1] + 0.35 - i * 1.75],
+        [at[0] + 1.02 + h * (headAt[kind] + 0.14), at[1] + 0.42 - i * 1.75],
       ],
-      0.15 * i,
+      0.35 + 0.15 * i,
       1.95,
       west,
     ),
@@ -1107,8 +1203,8 @@ function atAltar(s: Stage, run: Run, kind: Animal, count = 1): Scene {
           ),
           lean: touch * 0.36 * low,
           crouch: 0.22 * touch * low,
-          left: over(top, touch),
-          right: fist(1, v(0.34, 2.08, -0.42)),
+          right: over(top, touch),
+          left: fist(-1, v(-0.3, 2.02, -0.44)),
         },
         t,
       );
@@ -1197,20 +1293,21 @@ function ashes(s: Stage, run: Run): Scene {
       const down = pulse(u, 0.1, 1.1, 4.6, 5.8);
       const push = 0.5 - 0.5 * Math.cos(clamp(u - 1.2, 0, 3.2) * 3.9);
       const at = blend(
-        v(0.12, 1.75, -0.75),
-        v(0.08, 0.22 + 0.1 * push, -1.02 - 0.24 * push),
+        v(-0.05, 1.93, -1.12),
+        v(-0.05, 0.24 + 0.08 * push, -1.02 - 0.16 * push),
         down,
       );
       const pose: Pose = {
         kneel: down,
-        lean: 0.5 * down,
+        lean: 0.06 + 0.98 * down,
         look: blend(v(0, 1.2, -2), at, 0.7),
       };
-      pose.right = fist(1, at.clone().add(v(0.05, 0.1, 0.78)));
-      pose.left = fist(-1, at.clone().add(v(-0.07, 0.09, 0.42)));
+      const turn = shovel(pose, at, -0.62 * down, [
+        0.5 + 0.06 * down,
+        0.86 + 0.04 * down,
+      ]);
       man.pose(pose, t);
-      s.hold(pan, man, at);
-      pan.rotation.x = 0.13 * down;
+      holdPan(s, pan, man, at, turn);
       pan
         .getObjectByName("bed")!
         .scale.setScalar(clamp(0.05 + (u - 1.4) / 2.4, 0.02, 1));
@@ -1228,13 +1325,18 @@ function coals(s: Stage, run: Run): Scene {
     still: a + 1.8,
     update(t) {
       const reach = pulse(t - a, 0.2, 1.4, 2.3, 3.6);
-      const at = blend(v(0.1, 1.95, -0.85), v(0.06, 0.62, -1.62), reach);
-      const pose: Pose = { lean: 0.5 * reach, crouch: 0.42 * reach, look: at };
-      pose.right = fist(1, at.clone().add(v(0.05, 0.08 + 0.12 * reach, 0.8)));
-      pose.left = fist(-1, at.clone().add(v(-0.07, 0.06 + 0.06 * reach, 0.45)));
+      const at = blend(v(-0.05, 1.93, -1.12), v(-0.12, 0.62, -1.55), reach);
+      const pose: Pose = {
+        lean: 0.06 + 0.8 * reach,
+        crouch: 0.95 * reach,
+        look: at,
+      };
+      const turn = shovel(pose, at, -0.6 * reach, [
+        0.5 + 0.1 * reach,
+        0.86 + 0.06 * reach,
+      ]);
       man.pose(up(pose), t);
-      s.hold(pan, man, at);
-      pan.rotation.x = -0.16 * reach;
+      holdPan(s, pan, man, at, turn);
       pan.getObjectByName("bed")!.visible = t - a > 1.7;
       s.flame = 0.85;
       if (t - a > 2)
@@ -1574,8 +1676,9 @@ function tableService(s: Stage, run: Run): Scene {
   const man = lead(s, run, resin ? doing.resin : doing.bread);
   man.walk(
     [
-      [-15.4, 0.6],
-      [-19.6, -1.3],
+      [-15.2, 1.7],
+      [-19.1, 1.4],
+      [-19.95, -1.93],
     ],
     0,
     1.7,
@@ -1585,7 +1688,14 @@ function tableService(s: Stage, run: Run): Scene {
     run.step.actor === "priest"
       ? s.actor("young", "priest", people.priest, doing.waits)
       : undefined;
-  helper?.walk([[-17.9, -0.9]], 0, 1, toward([-17.9, -0.9], [-19.9, -2.6]));
+  // The helper stands within reach and holds out the stack.
+  const aside: Spot = resin ? [-18.1, -0.9] : [-18.6, -1.85];
+  helper?.walk(
+    [aside],
+    0,
+    1,
+    toward(aside, resin ? [-19.9, -2.6] : [-20.2, -2.02]),
+  );
   const a = man.end;
   const loaves = resin
     ? []
@@ -1593,16 +1703,26 @@ function tableService(s: Stage, run: Run): Scene {
   const dish = resin ? s.vessel("grain") : undefined;
   if (dish) dish.scale.setScalar(0.55);
   return {
-    shot: inside(
-      [-23.6, 3.6, 0.9],
-      [-19.5, 1.95, -1.9],
-      [-22.9, 3.35, 0.1],
-      [-19.6, 1.95, -2.1],
-    ),
+    // With two at the table, look from the side that shows them apart.
+    shot:
+      helper && !resin
+        ? inside(
+            [-22.5, 3.6, 2.2],
+            [-19.4, 1.95, -1.9],
+            [-21.8, 3.4, 1.6],
+            [-19.4, 1.9, -2.1],
+          )
+        : inside(
+            [-23.6, 3.6, 0.9],
+            [-19.5, 1.95, -1.9],
+            [-22.9, 3.35, 0.1],
+            [-19.6, 1.95, -2.1],
+          ),
     still: a + 1.4,
     update(t) {
-      s.bread.visible = resin || t > a + 6 * 1.05;
-      const u = Math.max(0, t - a) / 1.05;
+      const beat = 1.25;
+      s.bread.visible = resin || t > a + 6 * beat;
+      const u = Math.max(0, t - a) / beat;
       const n = Math.min(5, Math.floor(u)),
         c = u >= 6 ? 1 : clamp(u - n, 0, 1);
       const stack = (i: number) =>
@@ -1611,13 +1731,13 @@ function tableService(s: Stage, run: Run): Scene {
           1.575 + 0.102 * Math.floor(i / 2) + 0.03,
           -3,
         );
-      const put = smoothstep(c, 0.1, 0.62),
+      const put = smoothstep(c, 0.12, 0.62),
         back = smoothstep(c, 0.7, 1);
       const chest = v(0, 1.98, -0.55);
       if (dish) {
         const go = pulse(t - a, 0.3, 1.7, 2.6, 4);
         const at = blend(chest, man.local(v(-19.7, 1.78, -2.7)), go);
-        const pose: Pose = { lean: 0.3 * go, look: at };
+        const pose: Pose = { lean: 0.55 * go, crouch: 0.25 * go, look: at };
         carry(pose, at, 0.2);
         man.pose(pose, t);
         const put2 = smoothstep(t - a, 1.7, 1.9);
@@ -1625,26 +1745,48 @@ function tableService(s: Stage, run: Run): Scene {
         else dish.position.set(-19.7, 1.62, -2.68);
       } else {
         const on = man.local(stack(n));
-        const at = t < a ? chest : blend(chest, on, put * (1 - back));
+        // The next loaf waits on top of the stack that the helper holds.
+        const pile = (i: number) => v(0, 1.94 + 0.095 * (5 - i), -0.6);
+        const source = (i: number) =>
+          helper ? man.local(helper.world(pile(Math.min(5, i)))) : chest;
+        const from = source(n);
+        const at = blend(
+          blend(from, on, put),
+          n < 5 ? source(n + 1) : chest,
+          back,
+        );
+        at.y += 0.12 * Math.sin(Math.PI * put) * (1 - back);
+        const down = put * (1 - back);
         const pose: Pose = {
-          lean: 0.05 + 0.3 * put * (1 - back),
-          look: blend(at, on, 0.6),
+          lean: 0.05 + 0.7 * down,
+          crouch: 0.4 * down,
+          turn: helper && !(n === 5 && back > 0) ? -0.85 * (1 - down) : 0,
+          look: blend(at, on, 0.4 + 0.3 * down),
         };
-        carry(pose, at, 0.25, u >= 6 ? 1 - smoothstep(t, a + 6.3, a + 7.2) : 1);
+        const started = smoothstep(t, a - 0.6, a);
+        const rest = blend(chest, at, helper ? started : 1);
+        if (pose.turn) pose.turn *= started;
+        carry(
+          pose,
+          rest,
+          0.25,
+          u >= 6 ? 1 - smoothstep(t, a + 6.3 * beat, a + 7 * beat) : 1,
+        );
         man.pose(pose, t);
         loaves.forEach((bread, i) => {
           bread.visible = !s.bread.visible;
           if (i < n || (i === n && put >= 1)) bread.position.copy(stack(i));
+          else if (helper && (i > n || c < 0.12))
+            s.hold(bread, helper, pile(i));
           else if (i === n || (i === n + 1 && put >= 1))
             s.hold(bread, man, i === n ? at : chest);
-          else if (helper)
-            s.hold(bread, helper, v(0, 1.98 + 0.1 * (i - n - 1), -0.55));
           else bread.visible = false;
         });
       }
       if (helper) {
         const pose: Pose = { look: helper.local(v(-19.8, 2, -2.6)) };
-        carry(pose, v(0, 1.98, -0.55), 0.26);
+        if (resin) Object.assign(pose, foldedHands());
+        else carry(pose, v(0, 1.94, -0.6), 0.25, s.bread.visible ? 0.5 : 1);
         helper.pose(pose, t);
       }
     },
@@ -1730,9 +1872,9 @@ function beforeArk(s: Stage, run: Run): Scene {
     entry
       ? [
           [-31.1, 0.3],
-          [-32.55, 0],
+          [-32.3, 0],
         ]
-      : [[-32.35, 0]],
+      : [[dedicate ? -32.72 : -32.35, 0]],
     0,
     1.3,
     west,
@@ -1765,16 +1907,15 @@ function beforeArk(s: Stage, run: Run): Scene {
     update(t) {
       if (pan) {
         const low = smoothstep(t, 2, 3.4);
-        const at = blend(v(0.08, 1.95, -0.8), v(0.06, 1.35, -0.95), low);
+        const at = blend(v(-0.14, 1.95, -1.12), v(-0.14, 1.85, -1.14), low);
         const pose: Pose = {
           look: v(0, 1.8, -2.4),
           nod: 0.12,
-          lean: 0.2 * low,
+          lean: 0.06 + 0.1 * low,
         };
-        pose.right = fist(1, at.clone().add(v(0.05, 0.08, 0.72)));
-        pose.left = fist(-1, at.clone().add(v(-0.07, 0.06, 0.42)));
+        const turn = shovel(pose, at, 0);
         man.pose(pose, t);
-        s.hold(pan, man, at);
+        holdPan(s, pan, man, at, turn);
         s.haze(
           man.world(at.clone()),
           0.4 + 0.6 * smoothstep(t, 1.4, 4),
@@ -1837,7 +1978,7 @@ function beforeArk(s: Stage, run: Run): Scene {
       }
       const touch = pulse(t, 0.6, 2, 5, 6.5);
       const hand = (side: number): Hand => ({
-        at: v(side * 0.4, 2.05 - 0.55 * touch, -0.6 - 0.35 * touch),
+        at: v(side * 0.4, 2.05 - 0.27 * touch, -0.6 - 0.24 * touch),
         face: v(-side * 0.5, -0.8, 0).normalize(),
         point: v(0, -0.25, -1).normalize(),
         curl: 0.3,
@@ -1847,7 +1988,7 @@ function beforeArk(s: Stage, run: Run): Scene {
         {
           left: hand(-1),
           right: hand(1),
-          lean: 0.32 * touch,
+          lean: 0.42 * touch,
           look: v(0, 1.8, -2.5),
         },
         t,
@@ -1979,9 +2120,11 @@ function clothing(s: Stage, run: Run): Scene {
         : smoothstep(t, 0.1, 0.8);
       const target = moses.local(aaron.world(v(0, height[n] - 0.05, -0.2)));
       const hand = (side: number): Hand => ({
-        at: target
-          .clone()
-          .add(v(side * 0.27, 0.45 * (1 - smoothstep(c, 0, 0.8)), 0.3)),
+        at: v(
+          target.x + side * 0.27,
+          Math.min(3.36, target.y + 0.45 * (1 - smoothstep(c, 0, 0.8))),
+          target.z + 0.42,
+        ),
         face: v(-side * 0.9, -0.2, -0.2).normalize(),
         point: v(-side * 0.15, 0, -1).normalize(),
         curl: 0.5,
@@ -2209,20 +2352,18 @@ function disposing(s: Stage, run: Run): Scene {
     still: a + 1.8,
     update(t) {
       const tip = pulse(t - a, 0.4, 1.6, 3.8, 5);
-      const at = blend(v(0.06, 1.92, -0.8), v(0.06, 1.3, -1.05), tip);
+      const at = blend(v(-0.05, 1.93, -1.12), v(-0.05, 1.42, -1.15), tip);
       const pose: Pose = {
-        lean: 0.3 * tip,
+        lean: 0.06 + 0.42 * tip,
         look: blend(
           v(0, 2.6, -5),
           v(0, 0.4, -1.6),
           smoothstep(t, a - 1, a + 0.4),
         ),
       };
-      pose.right = fist(1, at.clone().add(v(0.05, 0.08, 0.78)));
-      pose.left = fist(-1, at.clone().add(v(-0.07, 0.06, 0.44)));
+      const turn = shovel(pose, at, -0.85 * tip);
       man.pose(pose, t);
-      s.hold(pan, man, at);
-      pan.rotation.x = -0.95 * tip;
+      holdPan(s, pan, man, at, turn);
       const spilled = smoothstep(t - a, 1.3, 3);
       pan.getObjectByName("bed")!.scale.setScalar(Math.max(0.02, 1 - spilled));
       heap.scale.setScalar(0.35 + 0.75 * spilled);

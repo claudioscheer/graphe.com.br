@@ -18,9 +18,9 @@ const settled = 60;
 // The outer side of the altar and the panel between its rails.
 const wall = altarX + 2.452;
 export const throws = [
-  [2.2, 0.1],
-  [2.32, 0.95],
-  [2.14, 1.6],
+  [2.2, -0.45],
+  [2.32, 0.45],
+  [2.16, 1.3],
 ].map(([y, z]) => v(wall, y, z));
 export const sprinkles = Array.from({ length: 7 }, (_, i) =>
   v(wall, 1.95 + 0.46 * chance(i + 3), 0.72 + 1.25 * chance(i + 41)),
@@ -288,7 +288,7 @@ export class Stains {
       this.drip(
         v(edge + 0.024, 1.55, z + 0.012),
         0.021,
-        0.02 + (0.09 + 0.12 * chance(i + 4)) * crawl,
+        0.02 + (i % 2 ? 0.09 + 0.12 * chance(i + 4) : 0.31) * crawl,
       );
       if (i % 2 === 0)
         this.drip(
