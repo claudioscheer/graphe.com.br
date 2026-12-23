@@ -10,6 +10,15 @@ import type { Run } from "./run.js";
 import type { Performer, Stage } from "./stage.js";
 import { spout } from "./models.js";
 import {
+  base,
+  before,
+  beside,
+  blood as red,
+  coverEdge,
+  sprinkles,
+  throws,
+} from "./blood.js";
+import {
   clamp,
   east,
   lerp,
@@ -219,7 +228,6 @@ const over = (at: T.Vector3, weight: number): Hand => ({
   weight,
 });
 const blend = (a: T.Vector3, b: T.Vector3, k: number) => a.clone().lerp(b, k);
-const red = 0x7c1f16;
 
 function lead(s: Stage, run: Run, text: Copy, dress?: Dress) {
   const { actor } = run.step;
@@ -912,7 +920,7 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
         : doing.blood,
   );
   const dish = s.vessel("blood");
-  const spot: Spot = horns ? [altarX + 3.35, 2.35] : [altarX + 3.55, 0.6];
+  const spot: Spot = horns ? [altarX + 3.35, 2.35] : [altarX + 3.55, -0.75];
   man.walk(
     [[31.4, 5.2], [29.2, spot[1]], spot],
     0,
@@ -920,7 +928,8 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
     horns ? toward(spot, [altarX + 2.35, 2.1]) : west,
   );
   const arrive = man.end;
-  const horn = v(altarX + 2.38, 3.55, 2.38);
+  const horn = v(altarX + 2.43, 3.6, 2.4);
+  const cleanse = run.step.visual === "cleanse";
   return {
     shot: horns
       ? {
@@ -929,19 +938,19 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
             [26.2, 2.4, 1.9],
           ],
           to: [
-            [31.2, 4.1, -3.4],
-            [25.9, 2.7, 2.1],
+            [29.9, 4.1, -1.9],
+            [25.75, 2.65, 2.15],
           ],
           fov: 40,
         }
       : {
           from: [
-            [31.4, 4.6, 9.4],
-            [25.9, 2.1, 0.7],
+            [33.4, 4.3, 7.6],
+            [25.9, 2.1, 0.5],
           ],
           to: [
-            [28.1, 3.7, 8.4],
-            [25.6, 2.25, 0.5],
+            [30.9, 3.5, 5.4],
+            [25.6, 2.1, 0.35],
           ],
           fov: 40,
         },
@@ -998,28 +1007,42 @@ function applying(s: Stage, run: Run, horns: boolean): Scene {
       if (emptying > 0.6)
         s.effects.stream(
           man.world(bowl.clone().add(v(0, -0.05, -0.37))),
-          man.world(v(0, 0.03, -1.32)),
+          base.clone(),
           v(0, 0.02, 0),
           red,
           1.1,
           t,
         );
-      if (!horns || run.step.visual === "cleanse")
+      // Every touch and every throw leaves its mark.
+      if (horns) {
+        const touched = clamp((u - 0.6 * beat) / beat, 0, 2.6);
+        s.stains.onHorn(
+          touched ? Math.floor(touched) + smoothstep(touched % 1, 0, 0.7) : 0,
+        );
+        if (!cleanse) s.stains.atBase(base, smoothstep(last, 0.75, 2.7));
+      }
+      const landed = (i: number) => u - (i + 0.55) * beat - 0.38;
+      if (cleanse) s.stains.onSide(landed);
+      if (!horns) s.stains.onSides(landed);
+      // A wet fingertip between the bowl and the altar.
+      if (u > 0 && u < total * beat && c > 0.24 && c < (horns ? 0.8 : 0.56))
+        s.effects.bead(
+          man.world(man.person.grip(1, 0.02, 0.27, v(0, 0, 0))),
+          0.019,
+          red,
+        );
+      if (!horns || cleanse)
         for (let i = 0; i < total; i++) {
           const start = arrive + 0.3 + i * beat + beat * 0.55;
           s.effects.toss(
             man.world(v(0.4, 2.52, -1.3)),
-            v(
-              altarX + 2.52,
-              2.1 + 0.3 * Math.sin(i * 2),
-              (horns ? 1.4 : -0.4) + 0.5 * Math.sin(i * 3),
-            ),
+            (horns ? sprinkles : throws)[i],
             t,
             start,
             red,
-            8,
-            0.2,
-            0.017,
+            horns ? 8 : 18,
+            horns ? 0.12 : 0.26,
+            horns ? 0.017 : 0.026,
           );
         }
     },
@@ -1716,18 +1739,29 @@ function beforeArk(s: Stage, run: Run): Scene {
   );
   const pan = entry ? s.prop("censer") : undefined;
   const dish = !entry && !dedicate ? s.vessel("blood") : undefined;
+  const again = visual === "people";
+  const cover = again ? beside(coverEdge) : coverEdge,
+    places = again ? before.map(beside) : before;
   const helper = dedicate
     ? s.actor("aaron", "tunic", people.aaron, doing.watches)
     : undefined;
   helper?.walk([[-32, 3]], 0, 1, toward([-32, 3], [-35, 0]));
   return {
-    shot: inside(
-      [-38.4, 3.8, -4],
-      [-33.9, 1.75, 0.1],
-      [-37.6, 3.6, -4],
-      [-33.6, 1.9, 0.1],
-    ),
-    still: 3.4,
+    // The blood goes on the east side, so watch it from there.
+    shot: dish
+      ? inside(
+          [-31, 3.5, -4.1],
+          [-33.5, 1.55, 0],
+          [-31.3, 3, -3.6],
+          [-33.5, 1.5, 0.02],
+        )
+      : inside(
+          [-38.4, 3.8, -4],
+          [-33.9, 1.75, 0.1],
+          [-37.6, 3.6, -4],
+          [-33.6, 1.9, 0.1],
+        ),
+    still: dish ? 7.5 : 3.4,
     update(t) {
       if (pan) {
         const low = smoothstep(t, 2, 3.4);
@@ -1781,7 +1815,7 @@ function beforeArk(s: Stage, run: Run): Scene {
         for (let i = 0; i < 8; i++)
           s.effects.toss(
             man.world(v(0.28, 2.15, -1.3)),
-            i ? v(-33.55, 0.03, 0.25 * Math.sin(i * 2)) : v(-34.4, 1.62, 0.1),
+            i ? places[i - 1] : cover,
             t,
             0.9 + i * 0.92 + 0.55,
             red,
@@ -1789,7 +1823,16 @@ function beforeArk(s: Stage, run: Run): Scene {
             0.09,
             0.014,
           );
-        s.haze(v(-33.2, 1.1, 1), 0.4, 1.6);
+        const landed = (i: number) => t - (0.9 + i * 0.92 + 0.55) - 0.38;
+        s.stains.onCover(landed(0), cover);
+        s.stains.onGround(i => landed(i + 1), places);
+        if (c > 0.24 && c < 0.6 && u > 0 && u < 8)
+          s.effects.bead(
+            man.world(man.person.grip(1, 0.02, 0.27, v(0, 0, 0))),
+            0.017,
+            red,
+          );
+        s.haze(v(-34.6, 1.7, 1), 0.3, 1.4);
         return;
       }
       const touch = pulse(t, 0.6, 2, 5, 6.5);

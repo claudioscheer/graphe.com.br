@@ -8,6 +8,7 @@ import type { Face } from "../rig.js";
 import type { Dress } from "../wardrobe.js";
 import type { Id } from "../text.js";
 import { Effects } from "./effects.js";
+import { Stains } from "./blood.js";
 import type { Animal, Copy } from "./lessons.js";
 import { ewer, firepan, loaf, spread, vessel } from "./models.js";
 import type { Run } from "./run.js";
@@ -80,6 +81,7 @@ export class Stage {
   readonly camera = new T.PerspectiveCamera(44, 1, 0.05, 1400);
   readonly root = new T.Group();
   readonly effects = new Effects();
+  readonly stains = new Stains();
   // Fire on the great altar, its smoke, a fire elsewhere and a descending cloud.
   flame = 0.75;
   smoke = 0.3;
@@ -126,6 +128,7 @@ export class Stage {
     this.root.visible = false;
     this.root.add(
       this.effects.group,
+      this.stains.group,
       this.fumes.group,
       this.cover.group,
       this.pyre.group,
@@ -318,6 +321,8 @@ export class Stage {
     this.away = undefined;
     this.fogged = 0;
     this.effects.clear();
+    this.stains.clear();
+    this.stains.earlier(run.lesson, run.index, run.step.site);
     for (const a of this.active) {
       a.move(t);
       a.dt = reduced ? 0 : step;
@@ -325,6 +330,7 @@ export class Stage {
     for (const a of this.animals) a.move(t);
     scene.update(t);
     this.effects.finish();
+    this.stains.finish();
     if (run.indoor) this.fumes.light.value.setRGB(0.42, 0.34, 0.26);
     else this.fumes.light.value.setRGB(0.62, 0.56, 0.48);
     this.fumes.update(t + 9, this.fogged * (run.indoor ? 0.62 : 1));

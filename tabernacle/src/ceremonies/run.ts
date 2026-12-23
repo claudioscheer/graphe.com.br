@@ -24,7 +24,9 @@ export class Run {
       ? 12.5
       : visual === "wash"
         ? 13.6
-        : 9.5;
+        : visual === "blood"
+          ? 11.6
+          : 9.5;
     return Math.max(gesture, caption.en.length / 13 + 2.2);
   }
   get fraction() {

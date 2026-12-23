@@ -1,34 +1,62 @@
 import * as T from "three/webgpu";
 
-// One continuous horn along a curve, rounded at its tip. A single skin has no
-// seam where the curve bends.
-export function horn(
-  points: [number, number, number][],
+type Point = [number, number, number];
+// The horn on one corner of the bronze altar, from its root to its tip.
+export const bronzeHorn = (a: number, b: number) => ({
+  points: [
+    [a * 2.25, 2.86, b * 2.25],
+    [a * 2.285, 3.2, b * 2.285],
+    [a * 2.36, 3.5, b * 2.36],
+    [a * 2.45, 3.68, b * 2.45],
+  ] as Point[],
+  root: 0.27,
+  tip: 0.05,
+});
+const paths = new WeakMap<Point[], T.CatmullRomCurve3>();
+const up = new T.Vector3(0, 1, 0);
+// A point on the skin of a horn. Beyond one, the height rounds over the tip.
+export function hornCurve(
+  points: Point[],
   root: number,
   tip: number,
-  sides = 24,
+  height: number,
+  angle: number,
+  target: T.Vector3,
+  { lift = 0 } = {},
 ) {
-  const path = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
+  let path = paths.get(points);
+  if (!path)
+    paths.set(
+      points,
+      (path = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)))),
+    );
+  const u = T.MathUtils.clamp(height, 0, 1);
+  const a = (Math.max(0, height - 1) / 0.1) * (Math.PI / 2);
+  const radius =
+    (height > 1 ? tip * Math.cos(a) : tip + (root - tip) * (1 - u) ** 0.86) +
+    lift * Math.cos(a);
+  const along = path.getTangent(u);
+  const q = new T.Quaternion().setFromUnitVectors(up, along);
+  return target
+    .set(radius * Math.cos(angle), 0, radius * Math.sin(angle))
+    .applyQuaternion(q)
+    .add(path.getPoint(u))
+    .addScaledVector(along, (tip + lift) * Math.sin(a));
+}
+
+// One continuous horn along a curve, rounded at its tip. A single skin has no
+// seam where the curve bends.
+export function horn(points: Point[], root: number, tip: number, sides = 24) {
   const rows = 22,
     cap = 6;
   const place: number[] = [],
     index: number[] = [];
-  const q = new T.Quaternion(),
-    up = new T.Vector3(0, 1, 0),
-    at = new T.Vector3(),
-    end = path.getTangent(1);
-  for (let r = 0; r <= rows + cap; r++) {
-    const u = Math.min(1, r / rows);
-    const a = (Math.max(0, r - rows) / cap) * (Math.PI / 2);
-    const radius =
-      r > rows ? tip * Math.cos(a) : tip + (root - tip) * (1 - u) ** 0.86;
-    q.setFromUnitVectors(up, path.getTangent(u));
-    const c = path.getPoint(u).addScaledVector(end, tip * Math.sin(a));
+  const at = new T.Vector3(),
+    end = new T.Vector3();
+  for (let r = 0; r <= rows + cap; r++)
     for (let k = 0; k <= sides; k++) {
-      const t = (k / sides) * Math.PI * 2;
-      at.set(radius * Math.cos(t), 0, radius * Math.sin(t))
-        .applyQuaternion(q)
-        .add(c);
+      const height = r > rows ? 1 + (0.1 * (r - rows)) / cap : r / rows;
+      hornCurve(points, root, tip, height, (k / sides) * Math.PI * 2, at);
       place.push(at.x, at.y, at.z);
       if (r < rows + cap && k < sides) {
         const i = r * (sides + 1) + k,
@@ -36,7 +64,6 @@ export function horn(
         index.push(i, j, i + 1, i + 1, j, j + 1);
       }
     }
-  }
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(place, 3));
   g.setAttribute(
