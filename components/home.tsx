@@ -224,8 +224,7 @@ export default function Home() {
         <div>
           <h2 className="section-title">Modelos bíblicos</h2>
           <p className="lede mt-4 max-w-2xl">
-            Explore em 3D o Tabernáculo de Moisés e veja como os sacerdotes
-            realizavam as cerimônias.
+            Explore em 3D o Tabernáculo de Moisés e o Templo de Salomão.
           </p>
         </div>
         <Link href={MODELS_URL} className="btn btn-primary">
