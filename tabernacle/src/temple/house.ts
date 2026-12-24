@@ -564,7 +564,7 @@ function core(p: Surfaces) {
   m.block(
     p.stone,
     [west - 0.3, east + 0.3],
-    [floor - 0.55, floor - 0.03],
+    [floor - 0.55, floor - 0.2],
     [-side - 0.3, side + 0.3],
   );
   for (let i = 1; i < steps.count; i++) {
@@ -590,8 +590,17 @@ function core(p: Surfaces) {
       y,
       (z[0] + z[1]) / 2,
     ]);
-  lay(p.paving, [west, east], [-side, side], floor - 0.02);
-  lay(p.paving, [porch.west, porch.east + 0.4], [-half, half], floor);
+  // One layer of slabs around the house and in the porch. Nothing lies in the
+  // same plane beneath the floors of the rooms.
+  const [w, e, s] = [west - 0.3, east + 0.3, side + 0.3];
+  const slab = (x: Span, z: Span) =>
+    m.block(p.paving, x, [floor - 0.2, floor], z);
+  const front = -4;
+  slab([w, chamber.back + 0.5], [-s, s]);
+  for (const k of [-1, 1])
+    slab([chamber.back + 0.5, front], [k * (chamber.face - 0.5), k * s]);
+  for (const k of [-1, 1]) slab([front, porch.west], [k * half, k * s]);
+  slab([porch.west, e], [-s, s]);
   // He overlaid the floor with gold, inside and out (1 Kings 6:30).
   lay(p.planks, [shrine.west, porch.west], [-half, half], floor);
   m.block(p.gold, [-0.15, porch.west], [floor, floor + 0.06], [-5, 5]);
@@ -961,18 +970,23 @@ function opening(
 }
 
 export const great = { west: -128, east: 150, north: -92, south: 104 };
+// Two surfaces in one plane flicker, so parts that meet flush stand a hair apart.
+function nudge(part: T.Object3D, x: number, y: number, z: number) {
+  part.traverse(o => (o as T.Mesh).geometry?.translate(x, y, z));
+  return part;
+}
 export function structures(p: Surfaces, fabric: T.MeshStandardMaterial) {
   const temple = new T.Group(),
     rooms = new T.Group();
   for (const s of sides) {
     temple.add(flank(p, s));
-    rooms.add(annex(p, s));
+    rooms.add(nudge(annex(p, s), 0, 0.01, s * 0.01));
   }
   temple.add(rear(p), core(p));
   const front = new T.Group();
-  front.add(facade(p));
+  front.add(nudge(facade(p), 0.01, 0.01, 0));
   const upper = new T.Group();
-  upper.add(roofs(p));
+  upper.add(nudge(roofs(p), 0, 0.02, 0));
   const inner = new T.Group();
   inner.add(
     enclosure(

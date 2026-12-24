@@ -447,7 +447,7 @@ function greatAltar(p: Surfaces) {
       };
       for (const [y, t, d] of [
         [y0, 0.55, 0.2],
-        [y1 - 0.5, 0.5, 0.22],
+        [y1 - 0.5, 0.52, 0.22],
       ])
         box(p.brass, [-h - d, h + d], [y, y + t], [-0.1, d]);
       const n = 6;

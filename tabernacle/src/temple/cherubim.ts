@@ -80,7 +80,8 @@ export function cherubim(
     );
     for (const w of [-1, 1]) {
       const shoulder = new V(x - 0.62, floor + 7.35, z + w * 0.55);
-      const reach = 4.93;
+      const outer = s * w > 0;
+      const reach = 4.66;
       // Long flight feathers fan down from an arm that reaches five cubits.
       const arm = new T.CatmullRomCurve3([
         shoulder,
@@ -98,15 +99,19 @@ export function cherubim(
         for (let i = 0; i < count; i++) {
           const u = 0.05 + (0.95 * i) / (count - 1);
           const root = arm.getPoint(Math.min(1, u));
-          const length = drop * (5.6 - 2.5 * u ** 1.6);
-          const tilt = 0.12 + 0.62 * u ** 2;
+          const length = drop * (5.6 - 4.1 * u ** 2.6);
+          // Feathers shorten toward the end, which rounds the wing. Each one
+          // stays whole beside the wall or the wing of the other cherub.
+          const room =
+            (outer ? 9.9 - Math.abs(root.z) : Math.abs(root.z) - 0.04) -
+            width / 2;
+          const tilt = Math.min(
+            0.1 + 0.34 * u ** 2,
+            Math.asin(T.MathUtils.clamp(room / length, -0.2, 1)),
+          );
           const tip = root
             .clone()
             .add(new V(0, -length * cos(tilt), w * length * sin(tilt)));
-          tip.z =
-            s * w > 0
-              ? Math.sign(w) * Math.min(Math.abs(tip.z), 9.96)
-              : s * Math.max(0.04, s * tip.z);
           m.shape(
             gold,
             feather(root, tip, 0.1, width, 0.06 * row - 0.02 * (i % 2)),

@@ -362,12 +362,13 @@ export function dedicationStage(
       rows(
         3,
         [77.4, 81.8, 2.2],
-        [-38, 38.2, 1.95],
+        [-39, 41, 1.95],
         west,
         i => ({ size: 0.96 + 0.02 * (i % 4) }),
-        undefined,
+        // The platform and its steps stand between them.
+        (x, z) => x < 80 || Math.abs(z) > 3.2,
         0.08,
-      ),
+      ).slice(0, 120),
     );
   const singers = (s: Stage<Beat>) => [
     company(s, "harps", "harpist", () =>
@@ -635,7 +636,7 @@ export function dedicationStage(
       const ox = bullock(s, 0);
       man.walk(
         [
-          [99.5, -13.6],
+          [95.6, -17],
           [91.2, -18.2],
         ],
         0,
@@ -644,7 +645,7 @@ export function dedicationStage(
       );
       ox.walk(
         [
-          [103.6, -12.2],
+          [99.4, -15.8],
           [94.2, -17.4],
         ],
         0,
@@ -1108,7 +1109,7 @@ export function dedicationStage(
         rows(
           32,
           [86, 99, 4.2],
-          [9, 26, 5.6],
+          [12.5, 24, 5.4],
           west + 0.15,
           i => ({
             size: 0.95 + 0.03 * (i % 3),

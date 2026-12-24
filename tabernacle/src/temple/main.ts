@@ -181,6 +181,26 @@ function header() {
 }
 const dimensions = $("#dimensions");
 let renderedPlace = "";
+// The room buttons share the bottom bar while they fit between the others.
+// Labels differ by language, so measure them instead of assuming a width.
+function arrange() {
+  const { classList } = document.body;
+  classList.remove("stacked");
+  if (roomBar.hidden) return;
+  const middle = roomBar.getBoundingClientRect();
+  const crowded = [...footer.children].some(side => {
+    const box = side.getBoundingClientRect();
+    return (
+      box.width > 0 &&
+      box.bottom > middle.top &&
+      box.top < middle.bottom &&
+      box.right + 12 > middle.left &&
+      box.left - 12 < middle.right
+    );
+  });
+  classList.toggle("stacked", crowded);
+}
+void document.fonts?.ready.then(arrange);
 function locationInfo() {
   if (!view || view.selected || player.run) return;
   const place = view.place;
@@ -196,6 +216,7 @@ function locationInfo() {
   roomBar.innerHTML = rooms
     .map(room => btn(room, t(room), undefined, t(room), place === room))
     .join("");
+  arrange();
   notice.hidden = place === "courtyard" && !hint;
   dimensions.hidden = !view.section;
   if (view.section) {
@@ -362,6 +383,7 @@ function overlay() {
   }
   roomBar.hidden = !!id || !!view.section;
   document.body.classList.toggle("inspect", !!id);
+  arrange();
   view.resize();
 }
 function draw() {
@@ -779,6 +801,7 @@ document.addEventListener("fullscreenchange", header);
 window.addEventListener("resize", () => {
   view?.resize();
   alignLanguageMenu();
+  arrange();
 });
 window.addEventListener("blur", () => pointers.clear());
 window.addEventListener("keydown", e => {

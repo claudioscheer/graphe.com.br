@@ -105,3 +105,14 @@ aside .fact p {
   margin-top: 10px;
   color: #865420;
 }
+
+/* Set when the room buttons would touch the buttons beside them. */
+.stacked #rooms {
+  bottom: max(84px, calc(70px + env(safe-area-inset-bottom)));
+}
+.stacked #notice {
+  bottom: max(150px, calc(136px + env(safe-area-inset-bottom)));
+}
+.stacked #popup:not(.language, .ceremonies) {
+  bottom: 84px;
+}

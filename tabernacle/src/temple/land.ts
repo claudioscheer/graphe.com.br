@@ -31,7 +31,13 @@ export function relief(x: number, z: number) {
   const court = Math.hypot(away(x, -134, 156), away(z, -98, 109));
   const terrace = Math.hypot(away(x, -116, 112), away(z, 104, 204));
   h = lerp(-4, h, smoothstep(terrace, 0, 14));
-  return lerp(-0.12, h, smoothstep(court, 0, 9));
+  // Keep the soil well under the paving that covers it.
+  const under = (x0: number, x1: number, z0: number, z1: number) =>
+    smoothstep(Math.min(x - x0, x1 - x, z - z0, z1 - z), 2, 7);
+  return (
+    lerp(-0.12, h, smoothstep(court, 0, 9)) -
+    1.5 * Math.max(under(-131, 153, -95, 107), under(-116, 112, 107, 203))
+  );
 }
 
 function ground() {
@@ -391,7 +397,11 @@ export function land(scene: T.Scene, paving: T.MeshStandardMaterial) {
     mesh.raycast = () => {};
     group.add(mesh);
   };
-  floor(-131, 153, -95, 107, -0.05, 0xfff3dc);
+  // The great court surrounds the inner court without passing under it.
+  floor(-131, 153, -95, -54, 0, 0xfff3dc);
+  floor(-131, 153, 54, 107, 0, 0xfff3dc);
+  floor(-131, -92, -54, 54, 0, 0xfff3dc);
+  floor(104, 153, -54, 54, 0, 0xfff3dc);
   floor(-92, 104, -54, 54, 0, 0xffffff);
   floor(-116, 112, 107, 203, -3.95, 0xd8ccb4);
   group.add(ground(), city(), ramparts(), grove());
