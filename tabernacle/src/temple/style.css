@@ -1,0 +1,118 @@
+@import "../style.css";
+
+/* The page says at all times that it shows a reconstruction. */
+#ref {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+#ref button {
+  min-height: 26px;
+  padding: 0 11px;
+  font: inherit;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--gold);
+}
+#ref button:hover {
+  background: #ffe3ae;
+}
+@media (max-width: 760px) {
+  #ref {
+    display: block;
+    margin-top: 4px;
+  }
+  #ref span {
+    display: none;
+  }
+}
+@media (max-height: 510px) {
+  #ref {
+    display: none;
+  }
+}
+
+/* Bible text, historical information and imagination each keep one color. */
+.bible {
+  --kind: #8a5a12;
+}
+.history {
+  --kind: #2f6173;
+}
+.choice {
+  --kind: #7a3b57;
+}
+aside .fact {
+  border-left: 4px solid var(--kind);
+  padding: 2px 0 2px 16px;
+  margin: 24px 0;
+}
+aside .fact h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0.4em;
+  color: var(--kind);
+}
+aside .fact h3 svg {
+  flex-shrink: 0;
+}
+aside .fact p {
+  margin: 0;
+}
+#popup.about {
+  left: var(--pad);
+  width: min(520px, 100vw - 24px);
+  padding: 12px 24px 22px;
+  font-size: 15.5px;
+}
+#popup.about h3 {
+  font-size: 1em;
+  font-weight: 560;
+  margin: 1.3em 0 0.3em;
+}
+#popup.about p {
+  margin: 0;
+}
+#popup.about ul {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+#popup.about .key li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 0;
+  color: var(--kind);
+  font-weight: 520;
+}
+#popup.about .key svg {
+  flex-shrink: 0;
+}
+#popup.about .sources li {
+  font-size: 13.5px;
+  margin-bottom: 7px;
+}
+#popup.about a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+  color: #865420;
+}
+
+/* Set when the room buttons would touch the buttons beside them. */
+.stacked #rooms {
+  bottom: max(84px, calc(70px + env(safe-area-inset-bottom)));
+}
+.stacked #notice {
+  bottom: max(150px, calc(136px + env(safe-area-inset-bottom)));
+}
+.stacked #popup:not(.language, .ceremonies) {
+  bottom: 84px;
+}

@@ -40,26 +40,27 @@ type Manifest = Record<
 >;
 let pending: Promise<Figures> | undefined;
 // People and animals arrive only once a ceremony or a garment needs them.
-export function loadFigures() {
-  return (pending ??= (async () => {
-    const { header, attribute } = await openPack<Manifest>(
-      __SCENE__.figures,
-      T.BufferAttribute,
-    );
-    const out: Figures = {};
-    for (const [name, { min, size, parts, index }] of Object.entries(header)) {
-      const g = new T.BufferGeometry();
-      for (const [key, a] of Object.entries(parts))
-        g.setAttribute(key, attribute(a));
-      g.setIndex(attribute(index));
-      g.userData = { min, size };
-      out[name] = unpack(g);
-      // Yield between figures to keep the current view moving.
-      await new Promise(done => setTimeout(done));
-    }
-    return out;
-  })().catch(error => {
+export function loadFigures(url = __SCENE__.figures) {
+  return (pending ??= restoreFigures(url).catch(error => {
     pending = undefined;
     throw error;
   }));
+}
+export async function restoreFigures(url: string) {
+  const { header, attribute } = await openPack<Manifest>(
+    url,
+    T.BufferAttribute,
+  );
+  const out: Figures = {};
+  for (const [name, { min, size, parts, index }] of Object.entries(header)) {
+    const g = new T.BufferGeometry();
+    for (const [key, a] of Object.entries(parts))
+      g.setAttribute(key, attribute(a));
+    g.setIndex(attribute(index));
+    g.userData = { min, size };
+    out[name] = unpack(g);
+    // Yield between figures to keep the current view moving.
+    await new Promise(done => setTimeout(done));
+  }
+  return out;
 }

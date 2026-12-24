@@ -3,34 +3,103 @@ import type { Room } from "./rooms.js";
 
 const { clamp, lerp, smoothstep } = T.MathUtils;
 const V = T.Vector3;
-const eye = 3.35;
-const overview = { x: 8, z: 0, yaw: 1.02, pitch: 0.44, distance: 118 };
-type Orbit = typeof overview;
+type Orbit = {
+  x: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  distance: number;
+};
 type Look = { x: number; z: number; yaw: number; pitch: number };
-type Stop = { at: [number, number, number]; yaw: number; pitch: number };
+export type Stop = {
+  at: [number, number, number];
+  yaw: number;
+  pitch: number;
+};
 const west = Math.PI / 2;
-
-// Where the visitor stands on entering each room, and how far a step may go.
-export const views: Record<Exclude<Room, "courtyard">, Look> = {
-  "holy-place": { x: -11.7, z: 0.55, yaw: west - 0.03, pitch: -0.1 },
-  "most-holy-place": { x: -31.3, z: 3, yaw: west - 0.64, pitch: -0.25 },
+type Chamber = Exclude<Room, "courtyard">;
+// Something the lens keeps out of. A view of it aims `lift` above the ground
+// and stays `reach` away. `soft` is the distance over which this takes hold.
+type Mass = {
+  box: T.Box3;
+  core: { west: number; east: number; side: number; z?: number };
+  lift: number;
+  reach: number;
+  soft: number;
 };
-const floors = {
-  "holy-place": { west: -28.1, east: -11.2, side: 2.7 },
-  "most-holy-place": { west: -38.8, east: -31.1, side: 3.9 },
+// The measures of one sanctuary, as far as the camera needs them.
+export type Site = {
+  eye: number;
+  overview: Orbit;
+  bounds: { west: number; east: number; side: number };
+  far: number;
+  // Where the visitor stands on entering each room, and how far a step may go.
+  views: Record<Chamber, Look & { fov?: number }>;
+  floors: Record<Chamber, { west: number; east: number; side: number }>;
+  obstacles: [x: number, z: number, radius: number][];
+  // The lens always travels through these openings.
+  door: Stop[];
+  veil: Stop[];
+  leaving: Stop;
+  approach(p: T.Vector3, look: T.Euler): Stop[];
+  masses: Mass[];
+  inside(p: T.Vector3): boolean;
 };
-// The posts leave a passage south of the center in the screen, and at the
-// center of the veil. The lens always travels through these two openings.
-const door: Stop[] = [
-  { at: [-2.5, 4, 1.3], yaw: west, pitch: -0.12 },
-  { at: [-9.6, 3.45, 1.25], yaw: west, pitch: -0.07 },
-];
-const veil: Stop[] = [
-  { at: [-23, 3.55, 0.62], yaw: west, pitch: -0.08 },
-  { at: [-29.9, 3.55, 0.35], yaw: west, pitch: -0.12 },
-];
-const tent = new T.Box3(new V(-42, -1, -7), new V(-8.4, 11.6, 7));
 
+export const tabernacle: Site = {
+  eye: 3.35,
+  overview: { x: 8, z: 0, yaw: 1.02, pitch: 0.44, distance: 118 },
+  bounds: { west: -75, east: 90, side: 55 },
+  far: 185,
+  views: {
+    "holy-place": { x: -11.7, z: 0.55, yaw: west - 0.03, pitch: -0.1 },
+    "most-holy-place": { x: -31.3, z: 3, yaw: west - 0.64, pitch: -0.25 },
+  },
+  floors: {
+    "holy-place": { west: -28.1, east: -11.2, side: 2.7 },
+    "most-holy-place": { west: -38.8, east: -31.1, side: 3.9 },
+  },
+  obstacles: [
+    [-35, 0, 2.15],
+    [-20, 3, 1.25],
+    [-20, -3, 1.45],
+    [-27, 0, 1.05],
+  ],
+  // The posts leave a passage south of the center in the screen, and at the
+  // center of the veil.
+  door: [
+    { at: [-2.5, 4, 1.3], yaw: west, pitch: -0.12 },
+    { at: [-9.6, 3.45, 1.25], yaw: west, pitch: -0.07 },
+  ],
+  veil: [
+    { at: [-23, 3.55, 0.62], yaw: west, pitch: -0.08 },
+    { at: [-29.9, 3.55, 0.35], yaw: west, pitch: -0.12 },
+  ],
+  leaving: { at: [17, 11, 8], yaw: west - 0.2, pitch: -0.3 },
+  approach(p, look) {
+    const stops: Stop[] = [];
+    // Rise over the roof when starting behind or beside the tent.
+    if (p.x < 0)
+      stops.push({
+        at: [Math.min(-6, p.x * 0.55), Math.max(17, p.y), p.z * 0.6],
+        yaw: look.y,
+        pitch: Math.min(look.x, -0.5),
+      });
+    if (p.x < 6 || Math.abs(p.z) > 26)
+      stops.push({ at: [9, 8.5, 3], yaw: west, pitch: -0.32 });
+    return stops;
+  },
+  masses: [
+    {
+      box: new T.Box3(new V(-42, -1, -7), new V(-8.4, 11.6, 7)),
+      core: { west: -41, east: -9, side: 6 },
+      lift: 5.6,
+      reach: 15,
+      soft: 11,
+    },
+  ],
+  inside: ({ x, y, z }) => x < -9.9 && x > -40 && Math.abs(z) < 5 && y < 10,
+};
 type Flight = {
   curve: T.CatmullRomCurve3;
   angles: { yaw: number; pitch: number }[];
@@ -47,10 +116,10 @@ type Flight = {
 // joined only by deliberate moves through the curtains.
 export class Explorer {
   room: Room = "courtyard";
-  readonly orbit: Orbit = { ...overview };
-  private readonly goal: Orbit = { ...overview };
-  private readonly spot: Look = { ...views["holy-place"] };
-  private readonly step: Look = { ...views["holy-place"] };
+  readonly orbit: Orbit;
+  private readonly goal: Orbit;
+  private readonly spot: Look;
+  private readonly step: Look;
   private flight?: Flight;
   private pace = 14;
   private readonly ray = new T.Ray();
@@ -59,7 +128,14 @@ export class Explorer {
   private readonly reduced =
     typeof matchMedia !== "undefined" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches;
-  constructor(readonly camera: T.PerspectiveCamera) {
+  constructor(
+    readonly camera: T.PerspectiveCamera,
+    private readonly site: Site = tabernacle,
+  ) {
+    this.orbit = { ...site.overview };
+    this.goal = { ...site.overview };
+    this.spot = { ...site.views["holy-place"] };
+    this.step = { ...this.spot };
     this.update(0);
   }
   get moving() {
@@ -79,8 +155,7 @@ export class Explorer {
   }
   // The lens is under the roof, whichever room it is heading for.
   get inside() {
-    const { x, y, z } = this.camera.position;
-    return x < -9.9 && x > -40 && Math.abs(z) < 5 && y < 10;
+    return this.site.inside(this.camera.position);
   }
   get far() {
     return !this.flight && this.room === "courtyard";
@@ -89,6 +164,7 @@ export class Explorer {
   // ---- Destinations
   visit(room: Room) {
     if (this.flight) this.land();
+    const { views, door, veil, overview, leaving, eye } = this.site;
     const from = this.room;
     if (room === "courtyard" && from === "courtyard")
       return this.glide(overview);
@@ -102,22 +178,14 @@ export class Explorer {
     const e = new T.Euler().setFromQuaternion(this.camera.quaternion, "YXZ");
     const stops: Stop[] = [{ at: [p.x, p.y, p.z], yaw: e.y, pitch: e.x }];
     if (from === "courtyard") {
-      // Rise over the roof when starting behind or beside the tent.
-      if (p.x < 0)
-        stops.push({
-          at: [Math.min(-6, p.x * 0.55), Math.max(17, p.y), p.z * 0.6],
-          yaw: e.y,
-          pitch: Math.min(e.x, -0.5),
-        });
-      if (p.x < 6 || Math.abs(p.z) > 26)
-        stops.push({ at: [9, 8.5, 3], yaw: west, pitch: -0.32 });
+      stops.push(...this.site.approach(p, e));
       stops.push(...door);
     }
     if (from === "most-holy-place") stops.push(...[...veil].reverse());
     if (room === "most-holy-place") stops.push(...veil);
     if (room === "courtyard") {
       stops.push(...[...door].reverse());
-      stops.push({ at: [17, 11, 8], yaw: west - 0.2, pitch: -0.3 });
+      stops.push(leaving);
       Object.assign(this.goal, overview);
       Object.assign(this.orbit, overview);
       const at = this.lens(overview);
@@ -165,8 +233,6 @@ export class Explorer {
       const speed = Math.min(2.2 + 2.1 * s, 2.2 + 1.9 * (total - s), 46);
       times.push(times[i - 1] + (lengths[i] - lengths[i - 1]) / speed);
     }
-    const wide = this.fov(false),
-      close = this.fov(true);
     return {
       curve,
       angles,
@@ -174,10 +240,7 @@ export class Explorer {
       times,
       elapsed: 0,
       room,
-      fov: [
-        this.room === "courtyard" ? wide : close,
-        room === "courtyard" ? wide : close,
-      ],
+      fov: [this.fov(this.room), this.fov(room)],
       haste: 1,
     };
   }
@@ -205,9 +268,10 @@ export class Explorer {
   // Move closer to a chosen point on the ground.
   approach(point: T.Vector3) {
     if (this.room !== "courtyard" || this.flight) return;
+    const { bounds } = this.site;
     this.glide({
-      x: clamp(point.x, -75, 90),
-      z: clamp(point.z, -55, 55),
+      x: clamp(point.x, bounds.west, bounds.east),
+      z: clamp(point.z, -bounds.side, bounds.side),
       distance: clamp(this.goal.distance * 0.5, 17, 60),
       pitch: clamp(this.goal.pitch, 0.22, 0.6),
     });
@@ -266,7 +330,11 @@ export class Explorer {
       return;
     }
     const old = this.goal.distance;
-    this.goal.distance = clamp(old * Math.exp(delta * 0.0017), 8.5, 185);
+    this.goal.distance = clamp(
+      old * Math.exp(delta * 0.0017),
+      8.5,
+      this.site.far,
+    );
     if (x !== undefined && y !== undefined && delta < 0) {
       const p = this.under(x, y, w, h);
       const k = 1 - this.goal.distance / old;
@@ -279,8 +347,8 @@ export class Explorer {
         0.35 *
         (1 - old / this.goal.distance) *
         smoothstep(this.goal.distance, 50, 150);
-      this.goal.x = lerp(this.goal.x, overview.x, k);
-      this.goal.z = lerp(this.goal.z, overview.z, k);
+      this.goal.x = lerp(this.goal.x, this.site.overview.x, k);
+      this.goal.z = lerp(this.goal.z, this.site.overview.z, k);
     }
     this.hold();
   }
@@ -300,22 +368,18 @@ export class Explorer {
   }
   private hold() {
     const { goal, step } = this;
-    goal.x = clamp(goal.x, -75, 90);
-    goal.z = clamp(goal.z, -55, 55);
+    const { bounds } = this.site;
+    goal.x = clamp(goal.x, bounds.west, bounds.east);
+    goal.z = clamp(goal.z, -bounds.side, bounds.side);
     if (this.room === "courtyard") return;
     this.clear(step, this.room);
   }
   // Walk around the furnishings instead of through them.
   private clear(step: Look, room: Exclude<Room, "courtyard">) {
-    const { west: far, east: near, side } = floors[room];
+    const { west: far, east: near, side } = this.site.floors[room];
     step.x = clamp(step.x, far, near);
     step.z = clamp(step.z, -side, side);
-    for (const [x, z, r] of [
-      [-35, 0, 2.15],
-      [-20, 3, 1.25],
-      [-20, -3, 1.45],
-      [-27, 0, 1.05],
-    ]) {
+    for (const [x, z, r] of this.site.obstacles) {
       const dx = step.x - x,
         dz = step.z - z,
         d = Math.hypot(dx, dz);
@@ -329,29 +393,36 @@ export class Explorer {
   }
 
   // ---- Every frame
-  private fov(close: boolean) {
+  private fov(room: Room) {
     const { aspect } = this.camera;
-    return close
-      ? clamp(58 / Math.min(1, aspect * 0.82), 58, 88)
-      : clamp(44 / Math.min(1, aspect * 0.8), 44, 80);
+    if (room === "courtyard")
+      return clamp(44 / Math.min(1, aspect * 0.8), 44, 80);
+    const { fov = 58 } = this.site.views[room];
+    return clamp(fov / Math.min(1, aspect * 0.82), fov, 88);
   }
   private lens({ x, z, yaw, pitch, distance }: Orbit) {
     // Look at the roof rather than the ground beneath the tent.
-    const dx = Math.max(-41 - x, x + 9, 0),
-      dz = Math.max(Math.abs(z) - 6, 0);
-    const roof = 1 - smoothstep(Math.hypot(dx, dz), 0, 11);
-    this.target.set(x, 1.7 + 5.6 * roof, z);
-    const reach = Math.max(distance, 9 + 15 * roof);
+    let lift = 0,
+      reach = distance;
+    for (const { core, lift: rise, reach: room, soft } of this.site.masses) {
+      const dx = Math.max(core.west - x, x - core.east, 0),
+        dz = Math.max(Math.abs(z - (core.z ?? 0)) - core.side, 0);
+      const near = 1 - smoothstep(Math.hypot(dx, dz), 0, soft);
+      lift = Math.max(lift, rise * near);
+      reach = Math.max(reach, 9 + room * near);
+    }
+    this.target.set(x, 1.7 + lift, z);
     const at = new V().setFromSphericalCoords(reach, Math.PI / 2 - pitch, yaw);
     const { ray, hit } = this;
     ray.origin.copy(this.target);
     ray.direction.copy(at).normalize();
-    // Stop short of the tent when it would come between the lens and its aim.
-    if (!tent.containsPoint(this.target) && ray.intersectBox(tent, hit)) {
-      const d = hit.distanceTo(this.target);
-      if (d < reach && tent.containsPoint(at.clone().add(this.target)))
-        at.setLength(Math.max(3, d - 0.4));
-    }
+    // Stop short of a building that would come between the lens and its aim.
+    for (const { box } of this.site.masses)
+      if (!box.containsPoint(this.target) && ray.intersectBox(box, hit)) {
+        const d = hit.distanceTo(this.target);
+        if (d < at.length() && box.containsPoint(at.clone().add(this.target)))
+          at.setLength(Math.max(3, d - 0.4));
+      }
     at.add(this.target);
     at.y = Math.max(at.y, 1.15);
     return at;
@@ -409,10 +480,10 @@ export class Explorer {
         camera.up.set(0, 1, 0);
         camera.lookAt(this.target);
       } else {
-        camera.position.set(this.spot.x, eye, this.spot.z);
+        camera.position.set(this.spot.x, this.site.eye, this.spot.z);
         camera.rotation.set(this.spot.pitch, this.spot.yaw, 0, "YXZ");
       }
-      fov = this.fov(!outside);
+      fov = this.fov(this.room);
     }
     if (Math.abs(camera.fov - fov) > 0.001) {
       camera.fov = fov;

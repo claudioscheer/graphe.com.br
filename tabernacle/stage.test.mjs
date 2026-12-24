@@ -24,6 +24,7 @@ try {
   globalThis.__SCENE__ = { figures: "figures.bin" };
   const [
     { Stage },
+    { tent },
     { Run },
     { lessons },
     { loadFigures },
@@ -31,6 +32,7 @@ try {
     { furniture },
   ] = await Promise.all([
     import("./.emit/ceremonies/stage.js"),
+    import("./.emit/ceremonies/scenes.js"),
     import("./.emit/ceremonies/run.js"),
     import("./.emit/ceremonies/lessons.js"),
     import("./.emit/figures.js"),
@@ -44,7 +46,7 @@ try {
       assert(a.array.every(Number.isFinite), name);
   }
   const objects = { ...furniture(), ...ark() };
-  const stage = new Stage(new T.Scene(), objects, figures);
+  const stage = new Stage(new T.Scene(), objects, figures, tent);
   const performers = () => stage.active;
   const foot = new T.Vector3();
   const place = new T.Vector3();

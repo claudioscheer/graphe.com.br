@@ -4,6 +4,7 @@ import { createCanvas, Path2D } from "@napi-rs/canvas";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { readFile, writeFile } from "node:fs/promises";
+import { BufferAttribute, Mesh } from "three/webgpu";
 import { structures } from "./.emit/structures.js";
 import { terrain } from "./.emit/desert.js";
 
@@ -96,35 +97,77 @@ export async function bakeFigures() {
   return bytes;
 }
 
-export async function bake(dir) {
+async function asset(dir, label, ext, bytes) {
+  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+  const name = label + "-" + hash + "." + ext;
+  await writeFile(dir + "/" + name, bytes);
+  return "/assets/tabernacle/" + name;
+}
+function drawing() {
   globalThis.document = { createElement: () => createCanvas(1, 1) };
   globalThis.Path2D = Path2D;
+}
+
+// Pack a set of models with their materials and textures.
+async function bakeScene(dir, label, models, fine = true) {
   const images = [],
     materials = [];
   const pack = packer();
   const { attribute } = pack;
-  const materialIds = new Map();
-  async function asset(label, ext, bytes) {
-    const hash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-    const name = label + "-" + hash + "." + ext;
-    await writeFile(dir + "/" + name, bytes);
-    return "/assets/tabernacle/" + name;
+  const materialIds = new Map(),
+    textures = new Map(),
+    shared = new Map();
+  // Fractions finer than the eye can tell only make the download larger.
+  const steps = { position: 2048, normal: 100, uv: 2048 };
+  function shape(g) {
+    if (shared.has(g)) return shared.get(g);
+    if (!fine)
+      for (const [k, a] of Object.entries(g.attributes))
+        if (steps[k])
+          a.array.forEach((v, i) => {
+            a.array[i] = Math.round(v * steps[k]) / steps[k];
+          });
+    const item = {
+      attributes: Object.fromEntries(
+        Object.entries(g.attributes).map(([k, a]) => [k, attribute(a)]),
+      ),
+    };
+    if (g.index) item.index = attribute(g.index);
+    shared.set(g, item);
+    return item;
   }
   function finish(mat) {
     if (materialIds.has(mat)) return materialIds.get(mat);
     const i = materials.length;
     materialIds.set(mat, i);
-    const map = mat.map;
+    const { map, normalMap } = mat;
     const copy = mat.clone();
-    copy.map = copy.bumpMap = null;
+    copy.map = copy.bumpMap = copy.normalMap = null;
+    copy.userData = {};
     const params = copy.toJSON();
     delete params.uuid;
-    const texture = map
-      ? images.push(
-          asset("surface", "webp", map.image.toBuffer("image/webp", 89)),
-        ) - 1
-      : undefined;
-    materials.push({ params, texture, space: map?.colorSpace });
+    const save = (texture, quality) => {
+      if (!texture) return;
+      if (!textures.has(texture))
+        textures.set(
+          texture,
+          images.push(
+            asset(
+              dir,
+              "surface",
+              "webp",
+              texture.image.toBuffer("image/webp", quality),
+            ),
+          ) - 1,
+        );
+      return textures.get(texture);
+    };
+    materials.push({
+      params,
+      texture: save(map, 89),
+      relief: save(normalMap, 93),
+      space: map?.colorSpace,
+    });
     return i;
   }
   function node(o) {
@@ -135,28 +178,113 @@ export async function bake(dir) {
       userData: o.userData,
     };
     if (o.isMesh) {
-      const g = o.geometry;
       item.surface = finish(o.material);
-      item.attributes = Object.fromEntries(
-        Object.entries(g.attributes).map(([k, a]) => [k, attribute(a)]),
-      );
-      if (g.index) item.index = attribute(g.index);
+      Object.assign(item, shape(o.geometry));
       item.cast = o.castShadow;
       item.receive = o.receiveShadow;
     } else item.children = o.children.map(node);
     return item;
   }
   const roots = Object.fromEntries(
-    Object.entries({ ...structures(), ground: terrain() }).map(([id, o]) => [
-      id,
-      node(o),
-    ]),
+    Object.entries(models).map(([id, o]) => [id, node(o)]),
   );
   const scene = await asset(
-    "sanctuary",
+    dir,
+    label,
     "bin",
     pack.finish({ roots, materials }),
   );
-  const figures = await asset("figures", "bin", await bakeFigures());
-  return { scene, figures, images: await Promise.all(images) };
+  return { scene, images: await Promise.all(images) };
+}
+
+export async function bake(dir) {
+  drawing();
+  const scene = await bakeScene(dir, "sanctuary", {
+    ...structures(),
+    ground: terrain(),
+  });
+  const figures = await asset(dir, "figures", "bin", await bakeFigures());
+  return { ...scene, figures };
+}
+
+// Solomon's Temple shares the people and the animals of the Tabernacle. They
+// also stand as statues and, much simplified, as the crowd.
+export async function bakeTemple(dir, figures) {
+  drawing();
+  const [
+    { surfaces },
+    { structures: building },
+    { vessels },
+    { cherubim },
+    { sanctuaryFinishes },
+    { project },
+    casts,
+    { restoreFigures },
+  ] = await Promise.all(
+    [
+      "temple/surfaces",
+      "temple/house",
+      "temple/vessels",
+      "temple/cherubim",
+      "textiles",
+      "temple/build",
+      "temple/casts",
+      "figures",
+    ].map(name => import(`./.emit/${name}.js`)),
+  );
+  const bytes = await readFile("dist" + figures);
+  const cast = await restoreFigures(
+    "data:application/octet-stream;base64," + bytes.toString("base64"),
+  );
+  const finishes = surfaces();
+  const models = {
+    ...building(finishes, sanctuaryFinishes().cherubim),
+    ...vessels(finishes),
+    cherubim: cherubim(finishes, casts.guardian(cast)),
+    ox: new Mesh(project(casts.ox(cast), finishes.bronze), finishes.bronze),
+  };
+  const scene = await bakeScene(dir, "temple", models, false);
+  const pack = packer();
+  const manifest = Object.fromEntries(
+    [
+      ...Object.entries(casts.shapes).map(([name, shape]) => [
+        name,
+        casts.crowdModel(cast, shape),
+      ]),
+      ...Object.keys(casts.herd).map(name => [
+        name,
+        casts.herdModel(cast, name),
+      ]),
+    ].map(([name, model]) => {
+      const count = model.part.length;
+      const place = new Uint16Array(count * 3 * model.frames.length);
+      // Cubits, with room for an ox from nose to tail.
+      model.frames.forEach((frame, f) =>
+        frame.forEach((value, i) => {
+          place[f * count * 3 + i] = Math.round((value + 4) * 8191);
+        }),
+      );
+      const shade = new Uint8Array(count * 4);
+      model.part.forEach((part, i) => {
+        for (let j = 0; j < 3; j++)
+          shade[4 * i + j] =
+            255 * Math.sqrt(Math.min(1, Math.max(0, model.color[3 * i + j])));
+        shade[4 * i + 3] = part;
+      });
+      return [
+        name,
+        {
+          count,
+          clips: model.clips,
+          place: pack.attribute(new BufferAttribute(place, 3)),
+          shade: pack.attribute(new BufferAttribute(shade, 4)),
+          index: pack.attribute(
+            new BufferAttribute(new Uint32Array(model.index), 1),
+          ),
+        },
+      ];
+    }),
+  );
+  const crowd = await asset(dir, "crowd", "bin", pack.finish(manifest));
+  return { ...scene, figures, crowd };
 }

@@ -2,7 +2,8 @@ import type * as T from "three/webgpu";
 import type { structures } from "./structures.js";
 import { openPack, type Attribute } from "./pack.js";
 
-declare const __SCENE__: { scene: string; images: string[]; figures: string };
+type Source = { scene: string; images: string[] };
+declare const __SCENE__: Source;
 type NodeData = {
   position: number[];
   rotation: number[];
@@ -23,17 +24,18 @@ type Manifest = {
   materials: {
     params: Parameters<T.MaterialLoader["parse"]>[0];
     texture?: number;
+    relief?: number;
     space: T.ColorSpace;
   }[];
 };
 
-export async function loadAssets() {
+export async function loadScene(source: Source) {
   const [pack, images, T] = await Promise.all([
     import("three/webgpu").then(T =>
-      openPack<Manifest>(__SCENE__.scene, T.BufferAttribute),
+      openPack<Manifest>(source.scene, T.BufferAttribute),
     ),
     Promise.all(
-      __SCENE__.images.map(async src => {
+      source.images.map(async src => {
         const image = new Image();
         // Keep the textures readable when another host serves the assets.
         image.crossOrigin = "anonymous";
@@ -47,28 +49,38 @@ export async function loadAssets() {
   const { roots, materials } = pack.header;
   const attr = pack.attribute;
   const parser = new T.MaterialLoader();
-  const surfaces = materials.map(({ params, texture, space }) => {
+  const load = (image: number, space: T.ColorSpace) => {
+    const map = new T.Texture(images[image]);
+    map.needsUpdate = true;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.anisotropy = 4;
+    map.colorSpace = space;
+    return map;
+  };
+  const surfaces = materials.map(({ params, texture, relief, space }) => {
     const mat = parser.parse(params) as T.MeshStandardMaterial;
-    if (texture !== undefined) {
-      const map = new T.Texture(images[texture]);
-      map.needsUpdate = true;
-      map.wrapS = map.wrapT = T.RepeatWrapping;
-      map.anisotropy = 4;
-      map.colorSpace = space;
-      mat.map = mat.bumpMap = map;
-    }
+    if (texture !== undefined) mat.map = load(texture, space);
+    // A carved surface has normals of its own. Others reuse their color.
+    if (relief !== undefined) mat.normalMap = load(relief, T.NoColorSpace);
+    else mat.bumpMap = mat.map;
     return mat;
   });
+  // Copies of one model share its geometry.
+  const shapes = new Map<number, T.BufferGeometry>();
   function restore(n: NodeData): T.Mesh | T.Group {
     let obj: T.Group | T.Mesh;
     if ("children" in n) {
       obj = new T.Group();
       for (const child of n.children) obj.add(restore(child));
     } else {
-      const g = new T.BufferGeometry();
-      for (const [name, a] of Object.entries(n.attributes))
-        g.setAttribute(name, attr(a));
-      if (n.index) g.setIndex(attr(n.index));
+      const key = n.attributes.position.offset;
+      let g = shapes.get(key);
+      if (!g) {
+        shapes.set(key, (g = new T.BufferGeometry()));
+        for (const [name, a] of Object.entries(n.attributes))
+          g.setAttribute(name, attr(a));
+        if (n.index) g.setIndex(attr(n.index));
+      }
       obj = new T.Mesh(g, surfaces[n.surface]);
       obj.castShadow = n.cast;
       obj.receiveShadow = n.receive;
@@ -79,9 +91,14 @@ export async function loadAssets() {
     obj.userData = n.userData;
     return obj;
   }
-  const { ground, ...models } = roots;
-  const objects = Object.fromEntries(
-    Object.entries(models).map(([id, data]) => [id, restore(data)]),
-  ) as ReturnType<typeof structures>;
-  return { objects, ground: restore(ground) as T.Mesh };
+  return Object.fromEntries(
+    Object.entries(roots).map(([id, data]) => [id, restore(data)]),
+  );
+}
+export async function loadAssets() {
+  const { ground, ...objects } = await loadScene(__SCENE__);
+  return {
+    objects: objects as ReturnType<typeof structures>,
+    ground: ground as T.Mesh,
+  };
 }

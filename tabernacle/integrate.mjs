@@ -1,8 +1,11 @@
 // Optional publish step. The standalone build doesn't import the parent site.
-import { cp, stat } from "node:fs/promises";
-import { routes } from "./.emit/text.js";
+import { cp, readFile, stat } from "node:fs/promises";
+const pages = JSON.parse(await readFile("dist/pages.json", "utf8"));
 await stat("../out/index.html");
-const targets = ["/assets/tabernacle/", ...Object.values(routes)];
+const targets = [
+  "/assets/tabernacle/",
+  ...pages.flatMap(({ routes }) => Object.values(routes)),
+];
 for (const target of targets) {
   const dest = "../out" + target.slice(0, -1);
   const existing = await stat(dest).catch(err => {

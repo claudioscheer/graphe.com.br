@@ -173,11 +173,12 @@ export class View {
   // People, animals and their stage arrive the first time they are needed.
   async prepareStage() {
     if (this.stage) return;
-    const [{ Stage }, figures] = await Promise.all([
+    const [{ Stage }, { tent }, figures] = await Promise.all([
       import("./ceremonies/stage.js"),
+      import("./ceremonies/scenes.js"),
       loadFigures(),
     ]);
-    this.stage ??= new Stage(this.scene, this.objects, figures);
+    this.stage ??= new Stage(this.scene, this.objects, figures, tent);
   }
   get dressed() {
     return !!this.figure;

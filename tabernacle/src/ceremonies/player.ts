@@ -11,8 +11,8 @@ import {
   X,
 } from "lucide";
 import { btn } from "../buttons.js";
-import { catalog, ui, type Lang } from "../text.js";
-import { lessons, tr, type Lesson, type Site } from "./lessons.js";
+import type { Lang } from "../text.js";
+import { tr, type Beat, type Copy, type Lesson } from "./lessons.js";
 import { Run } from "./run.js";
 type Label = {
   who: Record<Lang, string>;
@@ -20,8 +20,20 @@ type Label = {
   x: number;
   y: number;
 };
+// What one place brings to the player: its lessons, its names for people and
+// places, and the notes that close each lesson.
+export type Program<S extends Beat> = {
+  lessons: Lesson<S>[];
+  title: Copy;
+  caveat: Copy;
+  // The longer heading names who acts. The short one names the place.
+  heading(step: S, lang: Lang): string;
+  place(step: S, lang: Lang): string;
+  cite(passage: string, lang: Lang): string;
+  reading(lesson: Lesson<S>): Copy;
+};
 const copy = {
-  ceremonies: tr("Ceremonies", "Cerimônias", "Ceremonias"),
+  close: tr("Close", "Fechar", "Cerrar"),
   offerings: tr(
     "Individual offerings",
     "Ofertas individuais",
@@ -31,11 +43,6 @@ const copy = {
   special: tr("Sacred occasions", "Ocasiões sagradas", "Ocasiones sagradas"),
   watch: tr("Watch", "Assistir", "Ver"),
   choose: tr("Choose a lesson", "Escolha uma lição", "Elige una lección"),
-  caveat: tr(
-    "Captions describe the sacrifices. We leave out the slaughter itself. Positions, gestures and timing are reconstructed.",
-    "As legendas descrevem os sacrifícios. O abate não aparece. As posições, os gestos e a duração são estimativas.",
-    "Los subtítulos describen los sacrificios. El degüello no se muestra. Las posiciones, los gestos y los tiempos son estimaciones.",
-  ),
   next: tr("Next step", "Próxima etapa", "Paso siguiente"),
   prev: tr("Previous step", "Etapa anterior", "Paso anterior"),
   pause: tr("Pause", "Pausar", "Pausar"),
@@ -52,45 +59,6 @@ const copy = {
   complete: tr("Lesson complete", "Fim da lição", "Fin de la lección"),
   christian: tr("Christian reading", "Leitura cristã", "Lectura cristiana"),
   compare: tr("Study notes", "Notas de estudo", "Notas de estudio"),
-  connection: tr(
-    "Hebrews 10:1–14 places Israel’s repeated sacrifices alongside Jesus’ offering of himself once for all.",
-    "Hebreus 10:1–14 relaciona os sacrifícios repetidos de Israel à entrega de Jesus, feita uma vez por todas.",
-    "Hebreos 10:1–14 relaciona los sacrificios repetidos de Israel con la entrega de Jesús, hecha una vez para siempre.",
-  ),
-  annual: tr(
-    "Hebrews 9:6–14, 23–28 compares the high priest’s annual entry with Christ’s entry into the heavenly sanctuary by his own blood.",
-    "Hebreus 9:6–14, 23–28 compara a entrada anual do sumo sacerdote com a entrada de Cristo no santuário celestial pelo próprio sangue.",
-    "Hebreos 9:6–14, 23–28 compara la entrada anual del sumo sacerdote con la entrada de Cristo en el santuario celestial por su propia sangre.",
-  ),
-  tent: tr(
-    "Hebrews 8:1–6 describes Jesus as high priest in the heavenly sanctuary and relates the earthly tent to the pattern shown to Moses.",
-    "Hebreus 8:1–6 apresenta Jesus como sumo sacerdote no santuário celestial e relaciona a tenda terrena ao modelo mostrado a Moisés.",
-    "Hebreos 8:1–6 presenta a Jesús como sumo sacerdote en el santuario celestial y relaciona la tienda terrenal con el modelo mostrado a Moisés.",
-  ),
-};
-const place: Record<Site, ReturnType<typeof tr>> = {
-  entrance: tr("Tent entrance", "Entrada da tenda", "Entrada de la tienda"),
-  basin: catalog["bronze-basin"].name,
-  altar: catalog["bronze-altar"].name,
-  lamp: catalog.lampstand.name,
-  table: catalog["bread-table"].name,
-  incense: catalog["incense-altar"].name,
-  ark: ui["most-holy-place"],
-  veil: ui["holy-place"],
-  gate: ui.courtyard,
-  camp: tr("Camp", "Acampamento", "Campamento"),
-  outside: tr(
-    "Outside the camp",
-    "Fora do acampamento",
-    "Fuera del campamento",
-  ),
-};
-const actors = {
-  israelite: tr("Worshipper", "Israelita", "Israelita"),
-  priest: tr("Priest", "Sacerdote", "Sacerdote"),
-  moses: tr("Moses", "Moisés", "Moisés"),
-  "high-priest": tr("Aaron", "Arão", "Aarón"),
-  attendant: tr("Appointed man", "Homem designado", "Hombre designado"),
 };
 const synth = window.speechSynthesis;
 function voice(lang: Lang) {
@@ -100,18 +68,7 @@ function voice(lang: Lang) {
       v => v.localService && v.lang.toLowerCase().split(/[-_]/)[0] === lang,
     );
 }
-function passage(ref: string, lang: Lang) {
-  const names = {
-    Ex: ui.ex,
-    Nm: ui.numbers,
-    Lv: tr("Leviticus", "Levítico", "Levítico"),
-  };
-  return ref.replace(
-    /\b(Ex|Nm|Lv)\b/g,
-    key => names[key as keyof typeof names][lang],
-  );
-}
-export class Player {
+export class Player<S extends Beat> {
   private panel = document.getElementById("service")!;
   private reading = document.getElementById("reading")!;
   private previous = "";
@@ -119,7 +76,7 @@ export class Player {
   private audio = false;
   private utterance?: SpeechSynthesisUtterance;
   private lang: Lang = "en";
-  private page: Lesson = lessons[0];
+  private page: Lesson<S>;
   private resume = false;
   private readonly signs = document.getElementById("people")!;
   private readonly chips: HTMLElement[] = [];
@@ -135,8 +92,9 @@ export class Player {
   };
   private layout = new ResizeObserver(this.measure);
   private bar?: HTMLElement;
-  run?: Run;
-  constructor() {
+  run?: Run<S>;
+  constructor(private readonly program: Program<S>) {
+    this.page = program.lessons[0];
     synth?.addEventListener("voiceschanged", () => {
       this.previous = "";
     });
@@ -144,12 +102,13 @@ export class Player {
   trigger(lang: Lang) {
     return btn(
       "ceremonies",
-      copy.ceremonies[lang],
+      this.program.title[lang],
       Flame,
-      copy.ceremonies[lang],
+      this.program.title[lang],
     );
   }
   menu(lang: Lang) {
+    const { lessons, title, caveat } = this.program;
     const select = lessons
       .flatMap((item, i) => {
         const start = item.group !== lessons[i - 1]?.group;
@@ -169,18 +128,19 @@ export class Player {
       .join("");
     return (
       '<div class="rail"><h2>' +
-      copy.ceremonies[lang] +
+      title[lang] +
       "</h2>" +
-      btn("dismiss", ui.close[lang], X) +
+      btn("dismiss", copy.close[lang], X) +
       "</div>" +
-      "<label>" +
-      copy.choose[lang] +
-      '<select id="lesson">' +
-      select +
-      "</select></label>" +
+      (lessons.length > 1
+        ? "<label>" +
+          copy.choose[lang] +
+          '<select id="lesson">' +
+          select +
+          "</select></label>"
+        : "") +
       '<div class="lesson-meta">' +
-      copy[this.page.group][lang] +
-      " · " +
+      (lessons.length > 1 ? copy[this.page.group][lang] + " · " : "") +
       this.page.steps.length +
       " " +
       tr("steps", "etapas", "pasos")[lang] +
@@ -193,11 +153,12 @@ export class Player {
       btn("transcript", copy.read[lang], BookOpen, copy.read[lang]) +
       "</div>" +
       "<small>" +
-      copy.caveat[lang] +
+      caveat[lang] +
       "</small>"
     );
   }
   choose(id: string) {
+    const { lessons } = this.program;
     this.page = lessons.find(l => l.id === id) ?? lessons[0];
   }
   start(index = 0) {
@@ -276,12 +237,10 @@ export class Player {
           ? t("complete")
           : r.index + 1 + " / " + r.lesson.steps.length) +
         "</strong> · " +
-        passage(step.passage, lang) +
+        this.program.cite(step.passage, lang) +
         "</div>" +
         "<h2>" +
-        actors[step.actor][lang] +
-        " · " +
-        place[step.site][lang] +
+        this.program.heading(step, lang) +
         '</h2><p aria-live="polite">' +
         step.caption[lang] +
         "</p>" +
@@ -294,11 +253,11 @@ export class Player {
               '" title="' +
               (i + 1) +
               ". " +
-              place[s.site][lang] +
+              this.program.place(s, lang) +
               '" aria-label="' +
               (i + 1) +
               ". " +
-              place[s.site][lang] +
+              this.program.place(s, lang) +
               '"' +
               (i === r.index ? ' aria-current="step"' : "") +
               '><i style="scale:' +
@@ -459,7 +418,7 @@ export class Player {
       '<div class="rail"><h2>' +
       l.title[lang] +
       "</h2>" +
-      btn("close-reading", ui.close[lang], X) +
+      btn("close-reading", copy.close[lang], X) +
       "</div><ol>" +
       l.steps
         .map(
@@ -467,13 +426,11 @@ export class Player {
             "<li " +
             (this.run?.index === i ? 'aria-current="step"' : "") +
             "><strong>" +
-            actors[s.actor][lang] +
-            " · " +
-            place[s.site][lang] +
+            this.program.heading(s, lang) +
             "</strong><br>" +
             s.caption[lang] +
             " <small>" +
-            passage(s.passage, lang) +
+            this.program.cite(s.passage, lang) +
             "</small></li>",
         )
         .join("") +
@@ -482,17 +439,11 @@ export class Player {
       "</h3><p>" +
       l.note[lang] +
       "</p><p>" +
-      copy.caveat[lang] +
+      this.program.caveat[lang] +
       "</p><details><summary>" +
       copy.christian[lang] +
       "</summary><p>" +
-      copy[
-        l.id === "atonement"
-          ? "annual"
-          : l.group === "daily" || l.id === "inauguration"
-            ? "tent"
-            : "connection"
-      ][lang] +
+      this.program.reading(l)[lang] +
       "</p></details>";
     if (expanded) panel.querySelector("details")!.open = true;
     panel.scrollTop = fraction * (panel.scrollHeight - panel.clientHeight);

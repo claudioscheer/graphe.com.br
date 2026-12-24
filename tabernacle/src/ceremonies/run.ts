@@ -1,13 +1,13 @@
-import type { Lesson } from "./lessons.js";
+import type { Beat, Lesson, Step } from "./lessons.js";
 
 // A lesson has its own clock, separate from free exploration underneath.
-export class Run {
+export class Run<S extends Beat = Step> {
   index = 0;
   elapsed = 0;
   playing = true;
   ended = false;
   constructor(
-    readonly lesson: Lesson,
+    readonly lesson: Lesson<S>,
     index = 0,
   ) {
     this.seek(index);
@@ -17,16 +17,22 @@ export class Run {
   }
   // Leave time to read the caption after the slower gestures finish.
   get duration() {
-    const { visual, caption, site } = this.step;
+    const {
+      visual = "",
+      caption,
+      site,
+      seconds,
+    } = this.step as Partial<Step> & Beat;
     const gesture =
-      ["dedicate", "linen", "change", "cleanse", "fire"].includes(visual) ||
+      seconds ??
+      (["dedicate", "linen", "change", "cleanse", "fire"].includes(visual) ||
       site === "table"
         ? 12.5
         : visual === "wash"
           ? 13.6
           : visual === "blood"
             ? 11.6
-            : 9.5;
+            : 9.5);
     return Math.max(gesture, caption.en.length / 13 + 2.2);
   }
   get fraction() {
@@ -35,14 +41,15 @@ export class Run {
   get linen() {
     return (
       this.lesson.id === "atonement" &&
-      this.index < this.lesson.steps.findIndex(s => s.visual === "change")
+      this.index < this.lesson.steps.findIndex(s => s.id === "change")
     );
   }
   get indoor() {
-    const { site, visual } = this.step;
+    const { site, visual, indoor } = this.step as Partial<Step> & Beat;
     return (
-      ["lamp", "table", "ark", "incense"].includes(site) ||
-      (site === "veil" && visual !== "turn")
+      indoor ??
+      (["lamp", "table", "ark", "incense"].includes(site) ||
+        (site === "veil" && visual !== "turn"))
     );
   }
   seek(index: number) {

@@ -26,3 +26,5 @@ for (const site of sites) {
 assert.equal(meters([100, 50, 5], "en"), "≈ 45 × 22.5 × 2.25 m");
 assert.equal(meters([20, 5], "pt"), "≈ 9 × 2,25 m");
 assert.equal(meters([5, 5, 3], "es"), "≈ 2,25 × 2,25 × 1,35 m");
+// It replaces the same globals as the other stage test, so it runs after it.
+await import("./temple.test.mjs");

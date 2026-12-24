@@ -2,7 +2,7 @@ import { campLayout, type CampId } from "./camps.js";
 import * as T from "three/webgpu";
 
 // Keep the approaches, stones and silhouettes in the same places across visits.
-function randomSequence(seed: number) {
+export function randomSequence(seed: number) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -11,7 +11,7 @@ function randomSequence(seed: number) {
 
 const values = Float32Array.from({ length: 256 ** 2 }, randomSequence(883));
 const { lerp, smoothstep } = T.MathUtils;
-function noise(x: number, z: number, period = 256) {
+export function noise(x: number, z: number, period = 256) {
   const i = Math.floor(x),
     j = Math.floor(z);
   const fx = x - i,
@@ -435,9 +435,13 @@ function encampment(scene: T.Object3D) {
   return { camp, tents, sites, highlight };
 }
 
-function sky(scene: T.Scene) {
+export function sky(
+  scene: T.Scene,
+  sunlight = new T.Vector3(60, 60, -45),
+  skyline = "#ffe8c6",
+) {
   const random = randomSequence(765);
-  const sunDirection = new T.Vector3(60, 60, -45).normalize();
+  const sunDirection = sunlight.clone().normalize();
   const dome = new T.SphereGeometry(1050, 160, 64);
   const positions = dome.attributes.position;
   const night = new Float32Array(positions.count * 3),
@@ -446,7 +450,7 @@ function sky(scene: T.Scene) {
   dome.setAttribute("color", current);
   const direction = new T.Vector3(),
     c = new T.Color();
-  const horizon = new T.Color("#ffe8c6"),
+  const horizon = new T.Color(skyline),
     haze = new T.Color("#a9c7db"),
     zenith = new T.Color("#30709d");
   const afterglow = new T.Color("#364362"),

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
-import { routes, ui } from "./.emit/text.js";
+
+const pages = JSON.parse(await readFile("dist/pages.json", "utf8"));
 
 // Check the exact tree that upload-pages-artifact publishes.
 const home = await readFile("../out/index.html", "utf8");
@@ -14,17 +15,21 @@ for (const tag of ["nav", "main"]) {
   );
 }
 const models = await readFile("../out/modelos.html", "utf8");
-assert(
-  models
-    .match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
-    .includes(`href="${routes.pt}"`),
-  "Missing Tabernacle link in the models collection",
-);
-assert((await stat("../out/home/tabernaculo.jpg")).size > 0);
+const listed = models.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1];
+for (const { routes, title } of pages)
+  assert(
+    listed.includes(`href="${routes.pt}"`),
+    `Missing ${title.en} in the models collection`,
+  );
+for (const picture of ["tabernaculo", "templo"])
+  assert((await stat(`../out/home/${picture}.jpg`)).size > 0);
 
-for (const [lang, route] of Object.entries(routes)) {
+const localized = pages.flatMap(({ routes, title }) =>
+  Object.entries(routes).map(([lang, route]) => [title[lang], route]),
+);
+for (const [title, route] of localized) {
   const html = await readFile(`../out${route}index.html`, "utf8");
-  assert(html.includes(`<title>${ui.title[lang]} · Graphe</title>`), route);
+  assert(html.includes(`<title>${title} · Graphe</title>`), route);
   for (const pattern of [
     /<script type="module" src="([^"]+)"/,
     /<link rel="stylesheet" href="([^"]+)"/,
